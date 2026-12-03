@@ -18,6 +18,7 @@
 import { NodeHtmlMarkdown } from "node-html-markdown"
 
 import QuranChapters from "./OpenQuranChapters"
+import settings from "../settings"
 
 export interface SearchResult {
   count: number
@@ -105,7 +106,7 @@ export async function search(query: string) {
     },
     body: JSON.stringify({
       query,
-      isUthmanic: false,
+      isUthmanic: (await settings()).arabicScript === "uthmani",
       translations: ["en"],
     }),
   })
@@ -188,8 +189,8 @@ export async function idiomaticSearch(query: string) {
         arabicWords.push(word.content)
       }
 
-      // Drop the verse-end marks like "﴿۳۴﴾": their numbers count the
-      // Bismillah, which may not match the verse number shown.
+      // Drop the verse-end marks like "﴿۳۴﴾" (Indo-Pak script only): their
+      // numbers count the Bismillah, which may not match the verse shown.
       const arabic = arabicWords
         .join(" ")
         .replace(/\s*﴿[^﴾]*﴾/g, "")

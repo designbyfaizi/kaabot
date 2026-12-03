@@ -39,6 +39,13 @@ export interface KaabotSettings {
   readonly countBismillah: boolean
 
   /**
+   * Script of the Arabic text: "indopak" (as on alislam.org) or "uthmani".
+   * Defaults to `"indopak"`. The environment variable `KAABOT_ARABIC_SCRIPT`
+   * overrides it.
+   */
+  readonly arabicScript: "indopak" | "uthmani"
+
+  /**
    * Logging options, for usage analysis & development.
    * Defaults with everything enabled.
    */
@@ -70,6 +77,7 @@ export interface KaabotSettings {
 const defaultSettings = {
   cache: true,
   countBismillah: true,
+  arabicScript: "indopak",
   logging: {
     logErrors: {
       commandRuntime: true,
@@ -112,6 +120,15 @@ export default async function settings() {
       countBismillah: !/^(0|false|no|off)$/i.test(countBismillahEnv.trim()),
     }
   }
+  const arabicScriptEnv = process.env.KAABOT_ARABIC_SCRIPT?.trim().toLowerCase()
+  if (arabicScriptEnv === "indopak" || arabicScriptEnv === "uthmani") {
+    _settingsCache = { ..._settingsCache, arabicScript: arabicScriptEnv }
+  } else if (arabicScriptEnv) {
+    console.warn(
+      `Unknown KAABOT_ARABIC_SCRIPT "${arabicScriptEnv}" (use "indopak" or "uthmani").`
+    )
+  }
+  console.log(`Arabic script: ${_settingsCache.arabicScript}.`)
   console.log(
     `Verse numbering: Bismillah is ${
       _settingsCache.countBismillah ? "" : "not "
