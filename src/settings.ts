@@ -34,6 +34,7 @@ export interface KaabotSettings {
   /**
    * Whether the bismillah should be counted as part of the verse numbering.
    * Defaults to `true`. User can manually turn this off as part of their queries.
+   * The environment variable `KAABOT_COUNT_BISMILLAH=false` overrides it.
    */
   readonly countBismillah: boolean
 
@@ -102,6 +103,20 @@ export default async function settings() {
     console.log('No "settings.json" file found. Using defaults.')
     _settingsCache = defaultSettings
   }
+
+  // Environment overrides (handy when the bot runs as a service).
+  const countBismillahEnv = process.env.KAABOT_COUNT_BISMILLAH
+  if (countBismillahEnv !== undefined) {
+    _settingsCache = {
+      ..._settingsCache,
+      countBismillah: !/^(0|false|no|off)$/i.test(countBismillahEnv.trim()),
+    }
+  }
+  console.log(
+    `Verse numbering: Bismillah is ${
+      _settingsCache.countBismillah ? "" : "not "
+    }counted as verse 1.`
+  )
 
   if (!_settingsCache.geolocalizationUrl) {
     console.warn(

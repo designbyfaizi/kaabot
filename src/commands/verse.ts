@@ -51,46 +51,42 @@ export async function verseReply({
   }
 
   // Parse provided parameters into integers.
-  let [chapter, verse, range] = [
-    parseInt(chapter_str),
-    parseInt(verse_str),
-    parseInt(range_str),
-  ]
+  const chapter = parseInt(chapter_str)
+  const verse = parseInt(verse_str)
+  const range = range_str !== undefined ? parseInt(range_str) : undefined
   if (chapter < 1 || chapter > 114) {
     throw new Error(`There is no chapter ${chapter}. The Holy Quran has 114 chapters.`)
   }
-
-  // Adjust for those who want to disregard the bismillah.
-  let finalRange = range
-  let finalVerse = verse
-  if (chapter !== 9) {
-    const nobismillah = disregardBismillah ?? !countBismillah
-    if (nobismillah) {
-      finalRange = range
-      finalVerse = verse
-      range = Math.max(1, range + 1)
-      verse = Math.max(1, verse + 1)
-    }
+  if (verse < 1) {
+    throw new Error("Verse numbers start at 1.")
   }
 
+  // alislam.org numbers the Bismillah as verse 1 of every chapter that has
+  // one. Without Bismillah counting, the user's numbers are the common
+  // numbering, which is one lower, so shift them up for the lookup. Chapter 1
+  // (Al-Fatiha) is numbered the same either way, and chapter 9 (At-Tawbah)
+  // has no Bismillah, so neither is shifted.
+  const nobismillah =
+    (disregardBismillah ?? !countBismillah) && chapter !== 1 && chapter !== 9
+  const offset = nobismillah ? 1 : 0
+  const shown = (n: number) => n - offset
+  const display = `${chapter}:${verse}${range !== undefined ? `-${range}` : ""}`
+  const lookup = `${chapter}:${verse + offset}${
+    range !== undefined ? `-${range + offset}` : ""
+  }`
+
   // Do da search.
-  const verses = await idiomaticSearch(
-    `${chapter}:${verse}${range != null ? `-${range}` : ""}`
-  )
+  const verses = await idiomaticSearch(lookup)
 
   if (verses[0] === undefined) {
-    throw new Error(
-      `Verse(s) "${chapter}:${verse}${
-        range != null ? `-${range}` : ""
-      } not found."`
-    )
+    throw new Error(`Verse(s) ${display} not found.`)
   }
 
   if (verses.length === 1) {
-    const url = `https://www.alislam.org/quran/app/${chapter}:${verse}`
+    const url = `https://www.alislam.org/quran/app/${chapter}:${verse + offset}`
     const singleVerse = verses[0]
     return embed({
-      title: `Holy Quran, ${singleVerse.chapterName.transliteration} (${singleVerse.chapterName.arabic}, "${singleVerse.chapterName.english}"), Verse ${finalVerse}`,
+      title: `Holy Quran, ${singleVerse.chapterName.transliteration} (${singleVerse.chapterName.arabic}, "${singleVerse.chapterName.english}"), Verse ${shown(singleVerse.verse)}`,
       buttons: [
         {
           text: "📖 Open in Quran",
@@ -124,16 +120,16 @@ export async function verseReply({
     })
   } else {
     return embed({
-      title: `Holy Quran, ${verses[0].chapterName.transliteration} (${verses[0].chapterName.arabic}, "${verses[0].chapterName.english}"), Verses ${query}`,
+      title: `Holy Quran, ${verses[0].chapterName.transliteration} (${verses[0].chapterName.arabic}, "${verses[0].chapterName.english}"), Verses ${display}`,
       buttons: [
         {
           text: "📖 Open in Quran",
-          url: `https://www.alislam.org/quran/app/${chapter}:${verse}`,
+          url: `https://www.alislam.org/quran/app/${chapter}:${verse + offset}`,
         },
       ],
       contents: `${verses.length} verses found.`,
       fields: verses.map((v) => ({
-        name: `${v.chapterName.transliteration} ${v.chapter}:${v.verse}`,
+        name: `${v.chapterName.transliteration} ${v.chapter}:${shown(v.verse)}`,
         value: v.translations.english,
       })),
     })

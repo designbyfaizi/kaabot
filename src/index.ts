@@ -161,31 +161,46 @@ client.on("interactionCreate", async (interaction) => {
   }
 })
 
-// Plain-text trigger: "Quran 1:1", "quran 2:255-257", "Quran 1:1 ar ur".
-// The whole message must match, so normal chat that mentions "quran" is ignored.
-const quranTrigger =
-  /^quran\s+(\d+\s*:\s*\d+(?:\s*-\s*\d+)?)((?:\s+(?:en|ar|ur))*)\s*$/i
+// Plain-text trigger. Any message that mentions the Quran gets every
+// chapter:verse reference in it looked up, wherever it appears:
+//   "Quran 1:1", "i want to show u in quran 33:33",
+//   "quran 2:255 and 3:5", "Quran 1:1 ar ur" (extra translations).
+// Messages that don't mention the Quran are ignored, so times like "10:30"
+// in normal chat never trigger it.
+const mentionsQuran = /\bqur'?[aā]n\b/i
+const verseRef =
+  /\b(\d{1,3})\s*:\s*(\d{1,3})(?!\d)(?:\s*-\s*(\d{1,3})(?!\d))?((?:\s+(?:en|ar|ur)\b)*)(?!\s*(?:am|pm)\b)/gi
+// Discord allows 10 embeds per message; keep replies readable.
+const maxRefsPerMessage = 5
 
 client.on("messageCreate", async (message) => {
-  if (message.author.bot) {
+  if (message.author.bot || !mentionsQuran.test(message.content)) {
     return
   }
 
-  const match = message.content.trim().match(quranTrigger)
-  if (!match) {
+  const refs = new Map<string, string[]>()
+  for (const [, chapter, verse, range, langs] of message.content.matchAll(verseRef)) {
+    const query = `${chapter}:${verse}${range ? `-${range}` : ""}`
+    const translations = [
+      "en",
+      ...langs.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    ]
+    if (!refs.has(query)) {
+      refs.set(query, translations)
+    }
+    if (refs.size === maxRefsPerMessage) {
+      break
+    }
+  }
+  if (refs.size === 0) {
     return
   }
 
-  const [, query, langs] = match
-  const translations = [
-    "en",
-    ...langs.trim().toLowerCase().split(/\s+/).filter(Boolean),
-  ]
   const { logging } = await settings()
 
   if (logging?.logCommandInvocations) {
     console.log(
-      `Msg quran(query="${query}", translations="${translations.join(",")}") user=${
+      `Msg quran(${[...refs].map(([q, t]) => `${q} ${t.join(",")}`).join("; ")}) user=${
         message.author.id
       }(${message.author.username}) guild=${
         message.guild?.id ?? "undefined"
@@ -193,28 +208,36 @@ client.on("messageCreate", async (message) => {
     )
   }
 
-  try {
-    const reply = await verseReply({ query, translations })
-    await message.reply({ ...reply, allowedMentions: { repliedUser: false } })
-  } catch (e) {
-    if (logging?.logErrors?.commandRuntime) {
-      console.error(e)
-    }
-    try {
-      await message.reply({
-        ...embed({
-          title: "Error.",
+  // Look all references up in parallel; a failed one becomes an error embed
+  // in its place instead of hiding the others.
+  const replies = await Promise.all(
+    [...refs].map(async ([query, translations]) => {
+      try {
+        return await verseReply({ query, translations })
+      } catch (e) {
+        if (logging?.logErrors?.commandRuntime) {
+          console.error(e)
+        }
+        return embed({
+          title: `Error (${query}).`,
           contents: (e as Error).message,
           color: 0xff0000,
-        }),
-        allowedMentions: { repliedUser: false },
-      })
-    } catch (ex) {
-      console.error(
-        `Error while posting reply. Discord is probably down/APIs are broken.`
-      )
-      console.error(ex)
-    }
+        })
+      }
+    })
+  )
+
+  try {
+    await message.reply({
+      embeds: replies.flatMap((r) => r.embeds),
+      components: replies.flatMap((r) => r.components),
+      allowedMentions: { repliedUser: false },
+    })
+  } catch (ex) {
+    console.error(
+      `Error while posting reply. Discord is probably down/APIs are broken.`
+    )
+    console.error(ex)
   }
 })
 
