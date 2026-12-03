@@ -184,10 +184,16 @@ export async function idiomaticSearch(query: string) {
         } else {
           analysis[word.content] = word.content
         }
-        arabicWords.push(word.normalContent ?? word.content)
+        // Full script with diacritics (normalContent is a plain search form).
+        arabicWords.push(word.content)
       }
 
-      const arabic = arabicWords.join(" ")
+      // Drop the verse-end marks like "﴿۳۴﴾": their numbers count the
+      // Bismillah, which may not match the verse number shown.
+      const arabic = arabicWords
+        .join(" ")
+        .replace(/\s*﴿[^﴾]*﴾/g, "")
+        .trim()
       const chapter = QuranChapters.find(
         (chapter) => chapter.id === verse.chapterNum
       )!

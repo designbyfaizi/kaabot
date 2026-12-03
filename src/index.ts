@@ -26,6 +26,7 @@ import {
   Guild,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
   ActivityType,
+  embedLength,
 } from "discord.js"
 
 import cache from "./cache"
@@ -164,7 +165,7 @@ client.on("interactionCreate", async (interaction) => {
 // Plain-text trigger. Any message that mentions the Quran gets every
 // chapter:verse reference in it looked up, wherever it appears:
 //   "Quran 1:1", "i want to show u in quran 33:33",
-//   "quran 2:255 and 3:5", "Quran 1:1 ar ur" (extra translations).
+//   "quran 2:255 and 3:5", "Quran 1:1 ur" (adds Urdu; Arabic and English are always shown).
 // Messages that don't mention the Quran are ignored, so times like "10:30"
 // in normal chat never trigger it.
 const mentionsQuran = /\bqur'?[aā]n\b/i
@@ -227,12 +228,28 @@ client.on("messageCreate", async (message) => {
     })
   )
 
+  // Discord allows at most 6000 characters of embeds per message, so pack
+  // the replies into as few messages as fit.
+  const batches = [] as (typeof replies)[]
+  let size = Infinity
+  for (const reply of replies) {
+    const length = reply.embeds.reduce((n, e) => n + embedLength(e.toJSON()), 0)
+    if (size + length > 6000) {
+      batches.push([])
+      size = 0
+    }
+    batches[batches.length - 1].push(reply)
+    size += length
+  }
+
   try {
-    await message.reply({
-      embeds: replies.flatMap((r) => r.embeds),
-      components: replies.flatMap((r) => r.components),
-      allowedMentions: { repliedUser: false },
-    })
+    for (const batch of batches) {
+      await message.reply({
+        embeds: batch.flatMap((r) => r.embeds),
+        components: batch.flatMap((r) => r.components),
+        allowedMentions: { repliedUser: false },
+      })
+    }
   } catch (ex) {
     console.error(
       `Error while posting reply. Discord is probably down/APIs are broken.`

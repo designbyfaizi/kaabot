@@ -23,7 +23,7 @@ import embed from "../embed"
 export interface VerseOptions {
   /** Chapter and verse(s), e.g. "1:1" or "1:1-3". */
   query: string
-  /** Extra translations to show: "en", "ar", "ur". Defaults to ["en"]. */
+  /** Translations to show. Arabic and English are always shown; add "ur" for Urdu. */
   translations?: string[]
   /** Include a word-by-word analysis of the Arabic text. */
   analysis?: boolean
@@ -94,31 +94,48 @@ export async function verseReply({
         },
       ],
       href: url,
-      contents: singleVerse.translations.english,
+      // Arabic first, then the English translation.
+      contents: clip(
+        `${singleVerse.translations.arabic}\n\n${singleVerse.translations.english}`,
+        4096
+      ),
       fields: analysis
         ? [
-            { name: "Arabic", value: singleVerse.translations.arabic },
             {
               name: "Analysis",
-              value: Object.entries(singleVerse.analysis)
-                .map(([arabicWord, info]) =>
-                  typeof info !== "string"
-                    ? `- ‎( **${arabicWord}** ): ${info.transliterations.english} (${info.translations.english})`
-                    : "- " + arabicWord
-                )
-                .join("\n"),
+              value: clip(
+                Object.entries(singleVerse.analysis)
+                  .map(([arabicWord, info]) =>
+                    typeof info !== "string"
+                      ? `- ‎( **${arabicWord}** ): ${info.transliterations.english} (${info.translations.english})`
+                      : "- " + arabicWord
+                  )
+                  .join("\n"),
+                1024
+              ),
             },
           ]
-        : [
-            ...(translations.includes("ar")
-              ? [{ name: "Arabic", value: singleVerse.translations.arabic }]
-              : []),
-            ...(translations.includes("ur")
-              ? [{ name: "Urdu", value: singleVerse.translations.urdu }]
-              : []),
-          ],
+        : translations.includes("ur")
+          ? [{ name: "Urdu", value: clip(singleVerse.translations.urdu, 1024) }]
+          : [],
     })
   } else {
+    // One field per verse (Arabic, then English). Discord allows 25 fields
+    // and 6000 characters per embed, so long ranges are cut short.
+    const fields = [] as { name: string; value: string }[]
+    let budget = 5000
+    for (const v of verses) {
+      const field = {
+        name: `${v.chapterName.transliteration} ${v.chapter}:${shown(v.verse)}`,
+        value: clip(`${v.translations.arabic}\n${v.translations.english}`, 1024),
+      }
+      budget -= field.name.length + field.value.length
+      if (budget < 0 || fields.length === 25) {
+        break
+      }
+      fields.push(field)
+    }
+
     return embed({
       title: `Holy Quran, ${verses[0].chapterName.transliteration} (${verses[0].chapterName.arabic}, "${verses[0].chapterName.english}"), Verses ${display}`,
       buttons: [
@@ -127,13 +144,18 @@ export async function verseReply({
           url: `https://www.alislam.org/quran/app/${chapter}:${verse + offset}`,
         },
       ],
-      contents: `${verses.length} verses found.`,
-      fields: verses.map((v) => ({
-        name: `${v.chapterName.transliteration} ${v.chapter}:${shown(v.verse)}`,
-        value: v.translations.english,
-      })),
+      contents:
+        fields.length < verses.length
+          ? `Showing ${fields.length} of ${verses.length} verses. Open in Quran for the rest.`
+          : `${verses.length} verses found.`,
+      fields,
     })
   }
+}
+
+/** Shortens text to Discord's length limits. */
+function clip(text: string, max: number) {
+  return text.length <= max ? text : text.slice(0, max - 1) + "…"
 }
 
 export default {
@@ -149,7 +171,7 @@ export default {
     {
       name: "translations",
       description:
-        "Separate by commas. Supported: `en`, `ar`, `ur`. Only supported in single verse mode.",
+        "Arabic and English are always shown. Add `ur` for Urdu. Only supported in single verse mode.",
       type: "string",
       required: false,
     },
