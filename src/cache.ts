@@ -19,14 +19,12 @@ import { promises as fs, existsSync as exists } from "node:fs"
 import path from "node:path"
 
 import settings from "./settings"
-import { type OpenQuranIdiomaticVerse } from "./api/OpenQuran"
+import { type VersesEntity } from "./api/OpenQuran"
 
 type CacheType = {
   image: Buffer
-  verse: OpenQuranIdiomaticVerse
+  verse: VersesEntity
 }
-
-const memory = {} as Record<string, any>
 
 export default {
   async setup() {
@@ -47,7 +45,16 @@ export default {
       }
       return undefined
     } else if (type === "verse") {
-      return memory[key] as CacheType[T]
+      // Verses are kept on disk as JSON, so they survive restarts.
+      const cachefile = path.join("./.cache", `${key}.json`)
+      if (exists(cachefile)) {
+        try {
+          return JSON.parse(await fs.readFile(cachefile, "utf-8")) as CacheType[T]
+        } catch {
+          return undefined // Unreadable file: treat as not cached.
+        }
+      }
+      return undefined
     }
     throw new Error("Guh??")
   },
@@ -66,7 +73,12 @@ export default {
       await fs.writeFile(cachefile, value as Buffer)
       return value as CacheType[T]
     } else if (type === "verse") {
-      return (memory[key] = value) as CacheType[T]
+      const cachefile = path.join("./.cache", `${key}.json`)
+      await fs.mkdir(path.dirname(cachefile), { recursive: true })
+      // Write to a temporary file first, so a crash never leaves half a file.
+      await fs.writeFile(`${cachefile}.tmp`, JSON.stringify(value))
+      await fs.rename(`${cachefile}.tmp`, cachefile)
+      return value
     }
     throw new Error("Guh??")
   },

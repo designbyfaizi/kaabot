@@ -19,6 +19,7 @@ import { NodeHtmlMarkdown } from "node-html-markdown"
 
 import QuranChapters from "./OpenQuranChapters"
 import settings from "../settings"
+import cache from "../cache"
 
 export interface SearchResult {
   count: number
@@ -110,7 +111,46 @@ export async function search(query: string) {
       translations: ["en"],
     }),
   })
+  if (!request.ok) {
+    throw new Error(`The Quran API is not responding (HTTP ${request.status}). Try again later.`)
+  }
   return (await request.json()) as SearchResult
+}
+
+/**
+ * Looks up "chapter:verse" or "chapter:verse-verse" (alislam.org numbering).
+ * Verses are cached on disk per script, so each one is downloaded only once.
+ */
+async function lookupVerses(query: string) {
+  const { arabicScript } = await settings()
+  const key = (chapter: number, verse: number) =>
+    `verses/${arabicScript}/${chapter}/${verse}`
+
+  const match = query.match(/^(\d+):(\d+)(?:-(\d+))?$/)
+  if (match) {
+    const chapter = Number(match[1])
+    const from = Number(match[2])
+    const to = Number(match[3] ?? match[2])
+    if (to >= from && to - from < 300) {
+      const cached = [] as VersesEntity[]
+      for (let verse = from; verse <= to; verse++) {
+        const entry = await cache.get("verse", key(chapter, verse))
+        if (!entry) {
+          break
+        }
+        cached.push(entry)
+      }
+      if (cached.length === to - from + 1) {
+        return cached
+      }
+    }
+  }
+
+  const verses = (await search(query)).verses ?? []
+  for (const verse of verses) {
+    await cache.set("verse", key(verse.chapterNum, verse.verseNum), verse)
+  }
+  return verses
 }
 
 interface OpenQuranIdiomaticWordInfo {
@@ -164,57 +204,55 @@ export interface OpenQuranIdiomaticVerse {
  * to work with.
  */
 export async function idiomaticSearch(query: string) {
-  const searchResults = await search(query)
+  const verses = await lookupVerses(query)
 
   const formattedResults = [] as OpenQuranIdiomaticVerse[]
-  if (searchResults.verses) {
-    for (const verse of searchResults.verses) {
-      const arabicWords = [] as string[]
-      const analysis = {} as Record<string, OpenQuranIdiomaticWordInfo | string>
-      for (const word of verse.arabicWords) {
-        if (word.normalContent) {
-          analysis[word.normalContent] = {
-            translations: {
-              english: word.translationEn,
-              urdu: word.translationUr,
-            },
-            transliterations: {
-              english: word.transliterationEn,
-            },
-          }
-        } else {
-          analysis[word.content] = word.content
+  for (const verse of verses) {
+    const arabicWords = [] as string[]
+    const analysis = {} as Record<string, OpenQuranIdiomaticWordInfo | string>
+    for (const word of verse.arabicWords) {
+      if (word.normalContent) {
+        analysis[word.normalContent] = {
+          translations: {
+            english: word.translationEn,
+            urdu: word.translationUr,
+          },
+          transliterations: {
+            english: word.transliterationEn,
+          },
         }
-        // Full script with diacritics (normalContent is a plain search form).
-        arabicWords.push(word.content)
+      } else {
+        analysis[word.content] = word.content
       }
-
-      // Drop the verse-end marks like "﴿۳۴﴾" (Indo-Pak script only): their
-      // numbers count the Bismillah, which may not match the verse shown.
-      const arabic = arabicWords
-        .join(" ")
-        .replace(/\s*﴿[^﴾]*﴾/g, "")
-        .trim()
-      const chapter = QuranChapters.find(
-        (chapter) => chapter.id === verse.chapterNum
-      )!
-
-      formattedResults.push({
-        verse: verse.verseNum,
-        chapter: verse.chapterNum,
-        chapterName: {
-          arabic: chapter.name,
-          english: chapter.translation,
-          transliteration: chapter.transliteration,
-        },
-        translations: {
-          english: NodeHtmlMarkdown.translate(verse.english),
-          urdu: verse.urdu,
-          arabic,
-        },
-        analysis,
-      })
+      // Full script with diacritics (normalContent is a plain search form).
+      arabicWords.push(word.content)
     }
+
+    // Drop the verse-end marks like "﴿۳۴﴾" (Indo-Pak script only): their
+    // numbers count the Bismillah, which may not match the verse shown.
+    const arabic = arabicWords
+      .join(" ")
+      .replace(/\s*﴿[^﴾]*﴾/g, "")
+      .trim()
+    const chapter = QuranChapters.find(
+      (chapter) => chapter.id === verse.chapterNum
+    )!
+
+    formattedResults.push({
+      verse: verse.verseNum,
+      chapter: verse.chapterNum,
+      chapterName: {
+        arabic: chapter.name,
+        english: chapter.translation,
+        transliteration: chapter.transliteration,
+      },
+      translations: {
+        english: NodeHtmlMarkdown.translate(verse.english),
+        urdu: verse.urdu,
+        arabic,
+      },
+      analysis,
+    })
   }
 
   return formattedResults
