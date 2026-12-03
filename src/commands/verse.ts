@@ -20,6 +20,126 @@ import { idiomaticSearch } from "../api/OpenQuran"
 import settings from "../settings"
 import embed from "../embed"
 
+export interface VerseOptions {
+  /** Chapter and verse(s), e.g. "1:1" or "1:1-3". */
+  query: string
+  /** Extra translations to show: "en", "ar", "ur". Defaults to ["en"]. */
+  translations?: string[]
+  /** Include a word-by-word analysis of the Arabic text. */
+  analysis?: boolean
+  /** Disregard the Bismillah in verse numbering. Defaults to the setting. */
+  disregardBismillah?: boolean
+}
+
+/**
+ * Looks up a verse (or range) and returns the reply message (embed + button).
+ * Shared by the `/verse` slash command and the plain-text "Quran 1:1" trigger.
+ */
+export async function verseReply({
+  query,
+  translations = ["en"],
+  analysis = false,
+  disregardBismillah,
+}: VerseOptions) {
+  const { countBismillah } = await settings()
+
+  // Pattern match the components of the query.
+  let [, chapter_str, verse_str, range_str] =
+    query.match(/(\d+)[:\s]+(\d+)(?:\s*-\s*(\d+))?/) ?? []
+  if (chapter_str === undefined) {
+    throw new Error("Invalid query format. Queries must be formatted as `chapter:verse` (colon optional).")
+  }
+
+  // Parse provided parameters into integers.
+  let [chapter, verse, range] = [
+    parseInt(chapter_str),
+    parseInt(verse_str),
+    parseInt(range_str),
+  ]
+  if (chapter < 1 || chapter > 114) {
+    throw new Error(`There is no chapter ${chapter}. The Holy Quran has 114 chapters.`)
+  }
+
+  // Adjust for those who want to disregard the bismillah.
+  let finalRange = range
+  let finalVerse = verse
+  if (chapter !== 9) {
+    const nobismillah = disregardBismillah ?? !countBismillah
+    if (nobismillah) {
+      finalRange = range
+      finalVerse = verse
+      range = Math.max(1, range + 1)
+      verse = Math.max(1, verse + 1)
+    }
+  }
+
+  // Do da search.
+  const verses = await idiomaticSearch(
+    `${chapter}:${verse}${range != null ? `-${range}` : ""}`
+  )
+
+  if (verses[0] === undefined) {
+    throw new Error(
+      `Verse(s) "${chapter}:${verse}${
+        range != null ? `-${range}` : ""
+      } not found."`
+    )
+  }
+
+  if (verses.length === 1) {
+    const url = `https://www.alislam.org/quran/app/${chapter}:${verse}`
+    const singleVerse = verses[0]
+    return embed({
+      title: `Holy Quran, ${singleVerse.chapterName.transliteration} (${singleVerse.chapterName.arabic}, "${singleVerse.chapterName.english}"), Verse ${finalVerse}`,
+      buttons: [
+        {
+          text: "📖 Open in Quran",
+          url,
+        },
+      ],
+      href: url,
+      contents: singleVerse.translations.english,
+      fields: analysis
+        ? [
+            { name: "Arabic", value: singleVerse.translations.arabic },
+            {
+              name: "Analysis",
+              value: Object.entries(singleVerse.analysis)
+                .map(([arabicWord, info]) =>
+                  typeof info !== "string"
+                    ? `- ‎( **${arabicWord}** ): ${info.transliterations.english} (${info.translations.english})`
+                    : "- " + arabicWord
+                )
+                .join("\n"),
+            },
+          ]
+        : [
+            ...(translations.includes("ar")
+              ? [{ name: "Arabic", value: singleVerse.translations.arabic }]
+              : []),
+            ...(translations.includes("ur")
+              ? [{ name: "Urdu", value: singleVerse.translations.urdu }]
+              : []),
+          ],
+    })
+  } else {
+    return embed({
+      title: `Holy Quran, ${verses[0].chapterName.transliteration} (${verses[0].chapterName.arabic}, "${verses[0].chapterName.english}"), Verses ${query}`,
+      buttons: [
+        {
+          text: "📖 Open in Quran",
+          url: `https://www.alislam.org/quran/app/${chapter}:${verse}`,
+        },
+      ],
+      contents: `${verses.length} verses found.`,
+      fields: verses.map((v) => ({
+        name: `${v.chapterName.transliteration} ${v.chapter}:${v.verse}`,
+        value: v.translations.english,
+      })),
+    })
+  }
+}
+
 export default {
   name: "verse",
   description: "Lookup a verse in the Holy Quran.",
@@ -53,109 +173,16 @@ export default {
     },
   ],
   async command(interaction) {
-    const { countBismillah } = await settings()
-    const query = interaction.options.getString("query", true).trim()
-    const analysis = interaction.options.getBoolean("analysis") ?? false
-    const translations = (interaction.options.getString("translations") ?? "en")
-      .split(",")
-      .map((lang) => lang.trim())
-
-    // Pattern match the components of the query.
-    let [, chapter_str, verse_str, range_str] =
-      query.match(/(\d+)[:\s]+(\d+)(?:\s*-\s*(\d+))?/) ?? []
-    if (chapter_str === undefined) {
-      throw new Error("Invalid query format. Queries must be formatted as `chapter:verse` (colon optional).")
-    }
-
-    // Parse provided parameters into integers.
-    let [chapter, verse, range] = [
-      parseInt(chapter_str),
-      parseInt(verse_str),
-      parseInt(range_str),
-    ]
-
-    // Adjust for those who want to disregard the bismillah.
-    let finalRange = range
-    let finalVerse = verse
-    if (chapter !== 9) {
-      const nobismillah =
-        interaction.options.getBoolean("disregard-bismillah") ?? !countBismillah
-      if (nobismillah) {
-        finalRange = range
-        finalVerse = verse
-        range = Math.max(1, range + 1)
-        verse = Math.max(1, verse + 1)
-      }
-    }
-
-    // Do da search.
-    const verses = await idiomaticSearch(
-      `${chapter}:${verse}${range != null ? `-${range}` : ""}`
+    await interaction.editReply(
+      await verseReply({
+        query: interaction.options.getString("query", true).trim(),
+        analysis: interaction.options.getBoolean("analysis") ?? false,
+        translations: (interaction.options.getString("translations") ?? "en")
+          .split(",")
+          .map((lang) => lang.trim()),
+        disregardBismillah:
+          interaction.options.getBoolean("disregard-bismillah") ?? undefined,
+      })
     )
-
-    if (verses[0] === undefined) {
-      throw new Error(
-        `Verse(s) "${chapter}:${verse}${
-          range != null ? `-${range}` : ""
-        } not found."`
-      )
-    }
-
-    if (verses.length === 1) {
-      const url = `https://www.alislam.org/quran/app/${chapter}:${verse}`
-      const singleVerse = verses[0]
-      await interaction.editReply(
-        embed({
-          title: `Holy Quran, ${singleVerse.chapterName.transliteration} (${singleVerse.chapterName.arabic}, "${singleVerse.chapterName.english}"), Verse ${finalVerse}`,
-          buttons: [
-            {
-              text: "📖 Open in Quran",
-              url,
-            },
-          ],
-          href: url,
-          contents: singleVerse.translations.english,
-          fields: analysis
-            ? [
-                { name: "Arabic", value: singleVerse.translations.arabic },
-                {
-                  name: "Analysis",
-                  value: Object.entries(singleVerse.analysis)
-                    .map(([arabicWord, info]) =>
-                      typeof info !== "string"
-                        ? `- \u200E( **${arabicWord}** ): ${info.transliterations.english} (${info.translations.english})`
-                        : "- " + arabicWord
-                    )
-                    .join("\n"),
-                },
-              ]
-            : [
-                ...(translations.includes("ar")
-                  ? [{ name: "Arabic", value: singleVerse.translations.arabic }]
-                  : []),
-                ...(translations.includes("ur")
-                  ? [{ name: "Urdu", value: singleVerse.translations.urdu }]
-                  : []),
-              ],
-        })
-      )
-    } else {
-      await interaction.editReply(
-        embed({
-          title: `Holy Quran, ${verses[0].chapterName.transliteration} (${verses[0].chapterName.arabic}, "${verses[0].chapterName.english}"), Verses ${query}`,
-          buttons: [
-            {
-              text: "📖 Open in Quran",
-              url: `https://www.alislam.org/quran/app/${chapter}:${verse}`,
-            },
-          ],
-          contents: `${verses.length} verses found.`,
-          fields: verses.map((v) => ({
-            name: `${v.chapterName.transliteration} ${v.chapter}:${v.verse}`,
-            value: v.translations.english,
-          })),
-        })
-      )
-    }
   },
 } as BotCommand

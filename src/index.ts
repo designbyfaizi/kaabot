@@ -32,6 +32,7 @@ import cache from "./cache"
 import version from "./version"
 import embed from "./embed"
 import commands, { build } from "./commands"
+import { verseReply } from "./commands/verse"
 import settings from "./settings"
 
 // Overwrite logging functions for ~style~.
@@ -66,7 +67,14 @@ const mode = process.env.MODE
 
 // Create the client.
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: [
+    GatewayIntentBits.Guilds,
+    // Needed for the plain-text "Quran 1:1" trigger. MessageContent is a
+    // privileged intent: enable "Message Content Intent" in the Discord
+    // Developer Portal (Bot → Privileged Gateway Intents) as well.
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
 })
 const globalRest = new REST().setToken(secret)
 
@@ -149,6 +157,63 @@ client.on("interactionCreate", async (interaction) => {
         )
         console.error(ex)
       }
+    }
+  }
+})
+
+// Plain-text trigger: "Quran 1:1", "quran 2:255-257", "Quran 1:1 ar ur".
+// The whole message must match, so normal chat that mentions "quran" is ignored.
+const quranTrigger =
+  /^quran\s+(\d+\s*:\s*\d+(?:\s*-\s*\d+)?)((?:\s+(?:en|ar|ur))*)\s*$/i
+
+client.on("messageCreate", async (message) => {
+  if (message.author.bot) {
+    return
+  }
+
+  const match = message.content.trim().match(quranTrigger)
+  if (!match) {
+    return
+  }
+
+  const [, query, langs] = match
+  const translations = [
+    "en",
+    ...langs.trim().toLowerCase().split(/\s+/).filter(Boolean),
+  ]
+  const { logging } = await settings()
+
+  if (logging?.logCommandInvocations) {
+    console.log(
+      `Msg quran(query="${query}", translations="${translations.join(",")}") user=${
+        message.author.id
+      }(${message.author.username}) guild=${
+        message.guild?.id ?? "undefined"
+      }(${message.guild?.name ?? "undefined"})`
+    )
+  }
+
+  try {
+    const reply = await verseReply({ query, translations })
+    await message.reply({ ...reply, allowedMentions: { repliedUser: false } })
+  } catch (e) {
+    if (logging?.logErrors?.commandRuntime) {
+      console.error(e)
+    }
+    try {
+      await message.reply({
+        ...embed({
+          title: "Error.",
+          contents: (e as Error).message,
+          color: 0xff0000,
+        }),
+        allowedMentions: { repliedUser: false },
+      })
+    } catch (ex) {
+      console.error(
+        `Error while posting reply. Discord is probably down/APIs are broken.`
+      )
+      console.error(ex)
     }
   }
 })
