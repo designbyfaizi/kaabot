@@ -17,7 +17,7 @@
 
 import { BotCommand } from "."
 import { idiomaticSearch } from "../api/OpenQuran"
-import settings from "../settings"
+import { bismillahOffset } from "../numbering"
 import embed from "../embed"
 
 export interface VerseOptions {
@@ -41,8 +41,6 @@ export async function verseReply({
   analysis = false,
   disregardBismillah,
 }: VerseOptions) {
-  const { countBismillah } = await settings()
-
   // Pattern match the components of the query.
   let [, chapter_str, verse_str, range_str] =
     query.match(/(\d+)[:\s]+(\d+)(?:\s*-\s*(\d+))?/) ?? []
@@ -61,14 +59,7 @@ export async function verseReply({
     throw new Error("Verse numbers start at 1.")
   }
 
-  // alislam.org numbers the Bismillah as verse 1 of every chapter that has
-  // one. Without Bismillah counting, the user's numbers are the common
-  // numbering, which is one lower, so shift them up for the lookup. Chapter 1
-  // (Al-Fatiha) is numbered the same either way, and chapter 9 (At-Tawbah)
-  // has no Bismillah, so neither is shifted.
-  const nobismillah =
-    (disregardBismillah ?? !countBismillah) && chapter !== 1 && chapter !== 9
-  const offset = nobismillah ? 1 : 0
+  const offset = await bismillahOffset(chapter, disregardBismillah)
   const shown = (n: number) => n - offset
   const display = `${chapter}:${verse}${range !== undefined ? `-${range}` : ""}`
   const lookup = `${chapter}:${verse + offset}${

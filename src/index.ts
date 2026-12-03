@@ -34,6 +34,11 @@ import version from "./version"
 import embed from "./embed"
 import commands, { build } from "./commands"
 import { verseReply } from "./commands/verse"
+import {
+  fiveVolumeButtonPrefix,
+  fiveVolumePage,
+  fiveVolumeReply,
+} from "./commands/5v"
 import settings from "./settings"
 
 // Overwrite logging functions for ~style~.
@@ -112,6 +117,25 @@ async function onGuildRecognition(
 }
 
 client.on("interactionCreate", async (interaction) => {
+  // Page buttons of the Five Volume Commentary: "5v:<chapter>:<verse>:<page>".
+  if (
+    interaction.isButton() &&
+    interaction.customId.startsWith(fiveVolumeButtonPrefix)
+  ) {
+    const [chapter, verse, page] = interaction.customId
+      .slice(fiveVolumeButtonPrefix.length)
+      .split(":")
+      .map(Number)
+    try {
+      await interaction.deferUpdate()
+      await interaction.editReply(await fiveVolumePage(chapter, verse, page))
+    } catch (e) {
+      console.error("Error while turning a commentary page:")
+      console.error(e)
+    }
+    return
+  }
+
   if (!interaction.isChatInputCommand()) {
     return
   }
@@ -165,12 +189,13 @@ client.on("interactionCreate", async (interaction) => {
 // Plain-text trigger. Any message that mentions the Quran gets every
 // chapter:verse reference in it looked up, wherever it appears:
 //   "Quran 1:1", "i want to show u in quran 33:33",
-//   "quran 2:255 and 3:5", "Quran 1:1 ur" (adds Urdu; Arabic and English are always shown).
+//   "quran 2:255 and 3:5", "Quran 1:1 ur" (adds Urdu; Arabic and English are always shown),
+//   "Quran 2:255 5v" (Five Volume Commentary, with page buttons).
 // Messages that don't mention the Quran are ignored, so times like "10:30"
 // in normal chat never trigger it.
 const mentionsQuran = /\bqur'?[aā]n\b/i
 const verseRef =
-  /\b(\d{1,3})\s*:\s*(\d{1,3})(?!\d)(?:\s*-\s*(\d{1,3})(?!\d))?((?:\s+(?:en|ar|ur)\b)*)(?!\s*(?:am|pm)\b)/gi
+  /\b(\d{1,3})\s*:\s*(\d{1,3})(?!\d)(?:\s*-\s*(\d{1,3})(?!\d))?((?:\s+(?:en|ar|ur|5v)\b)*)(?!\s*(?:am|pm)\b)/gi
 // Discord allows 10 embeds per message; keep replies readable.
 const maxRefsPerMessage = 5
 
@@ -214,32 +239,42 @@ client.on("messageCreate", async (message) => {
   const replies = await Promise.all(
     [...refs].map(async ([query, translations]) => {
       try {
+        if (translations.includes("5v")) {
+          // Own message, so its page buttons only ever edit this commentary.
+          return { ...(await fiveVolumeReply(query)), standalone: true }
+        }
         return await verseReply({ query, translations })
       } catch (e) {
         if (logging?.logErrors?.commandRuntime) {
           console.error(e)
         }
-        return embed({
-          title: `Error (${query}).`,
-          contents: (e as Error).message,
-          color: 0xff0000,
-        })
+        return {
+          ...embed({
+            title: `Error (${query}).`,
+            contents: (e as Error).message,
+            color: 0xff0000,
+          }),
+          standalone: false,
+        }
       }
     })
   )
 
   // Discord allows at most 6000 characters of embeds per message, so pack
-  // the replies into as few messages as fit.
+  // the replies into as few messages as fit. Commentary gets its own message.
   const batches = [] as (typeof replies)[]
   let size = Infinity
+  let previousStandalone = false
   for (const reply of replies) {
     const length = reply.embeds.reduce((n, e) => n + embedLength(e.toJSON()), 0)
-    if (size + length > 6000) {
+    const standalone = "standalone" in reply && reply.standalone
+    if (size + length > 6000 || standalone || previousStandalone) {
       batches.push([])
       size = 0
     }
     batches[batches.length - 1].push(reply)
     size += length
+    previousStandalone = standalone
   }
 
   try {

@@ -24,6 +24,7 @@ import { type VersesEntity } from "./api/OpenQuran"
 type CacheType = {
   image: Buffer
   verse: VersesEntity
+  commentary: unknown
 }
 
 export default {
@@ -44,8 +45,8 @@ export default {
         return (await fs.readFile(cachefile)) as CacheType[T]
       }
       return undefined
-    } else if (type === "verse") {
-      // Verses are kept on disk as JSON, so they survive restarts.
+    } else if (type === "verse" || type === "commentary") {
+      // Verses and commentary are kept on disk as JSON, so they survive restarts.
       const cachefile = path.join("./.cache", `${key}.json`)
       if (exists(cachefile)) {
         try {
@@ -72,7 +73,7 @@ export default {
       const cachefile = path.join("./.cache", key)
       await fs.writeFile(cachefile, value as Buffer)
       return value as CacheType[T]
-    } else if (type === "verse") {
+    } else if (type === "verse" || type === "commentary") {
       const cachefile = path.join("./.cache", `${key}.json`)
       await fs.mkdir(path.dirname(cachefile), { recursive: true })
       // Write to a temporary file first, so a crash never leaves half a file.

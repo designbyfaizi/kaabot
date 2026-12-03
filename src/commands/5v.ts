@@ -15,102 +15,177 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { BotCommand } from "."
-import cache from "../cache"
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+} from "discord.js"
+import { NodeHtmlMarkdown } from "node-html-markdown"
 
-import sharp from "sharp"
-import { parse } from "node-html-parser"
+import { BotCommand } from "."
+import { fiveVolumeEntry, type FiveVolumeEntry } from "../api/ReadQuran"
+import QuranChapters from "../api/OpenQuranChapters"
+import { bismillahOffset } from "../numbering"
+import version from "../version"
+
+/** Custom IDs of the page buttons: "5v:<chapter>:<alislam verse>:<page>". */
+export const fiveVolumeButtonPrefix = "5v:"
+
+// Discord allows 4096 characters per embed description; leave some room.
+const pageSize = 3500
+
+function toMarkdown(html: string) {
+  return NodeHtmlMarkdown.translate(html).trim()
+}
+
+/** The whole entry as markdown: translation, references, commentary notes. */
+function fullText(entry: FiveVolumeEntry) {
+  const references = entry.notes.filter((n) => !/^\d/.test(n.ref))
+  const commentary = entry.notes.filter((n) => /^\d/.test(n.ref))
+
+  const parts = [toMarkdown(entry.text).replace(/^/gm, "> ")]
+  if (references.length > 0) {
+    parts.push(
+      "**References:** " +
+        references.map((n) => `[${n.ref}] ${toMarkdown(n.note)}`).join(" · ")
+    )
+  }
+  if (commentary.length === 0) {
+    parts.push(
+      "_No commentary note on this verse itself; it may be discussed with a neighbouring verse._"
+    )
+  }
+  for (const note of commentary) {
+    parts.push(`**Note ${note.ref}**`, toMarkdown(note.note))
+  }
+  return parts.join("\n\n")
+}
+
+/**
+ * Splits text into pages of at most pageSize characters, at paragraph
+ * boundaries where possible, then at sentence boundaries.
+ */
+function paginate(text: string) {
+  const pages = [] as string[]
+  let current = ""
+  const add = (piece: string, separator: string) => {
+    if (current && current.length + separator.length + piece.length > pageSize) {
+      pages.push(current)
+      current = piece
+    } else {
+      current = current ? current + separator + piece : piece
+    }
+  }
+
+  for (const paragraph of text.split(/\n{2,}/)) {
+    if (paragraph.length <= pageSize) {
+      add(paragraph, "\n\n")
+      continue
+    }
+    let separator = "\n\n"
+    for (const sentence of paragraph.split(/(?<=[.!?؟])\s+/)) {
+      for (let i = 0; i < sentence.length; i += pageSize) {
+        add(sentence.slice(i, i + pageSize), separator)
+        separator = " "
+      }
+    }
+  }
+  if (current) {
+    pages.push(current)
+  }
+  return pages
+}
+
+/**
+ * One page of the commentary on a verse (alislam.org numbering), with
+ * Previous/Next buttons. The buttons carry the page in their ID, so they keep
+ * working after restarts.
+ */
+export async function fiveVolumePage(chapter: number, verse: number, page: number) {
+  const entry = await fiveVolumeEntry(chapter, verse)
+  const pages = paginate(fullText(entry))
+  const index = Math.min(Math.max(page, 1), pages.length)
+  const shown = verse - (await bismillahOffset(chapter))
+  const chapterInfo = QuranChapters.find((c) => c.id === chapter)!
+  const url = `https://www.alislam.org/quran/app/${chapter}:${verse}`
+
+  const embed = new EmbedBuilder()
+    .setColor("#000000")
+    .setTitle(
+      `Five Volume Commentary, ${chapterInfo.transliteration} (${chapterInfo.name}, "${chapterInfo.translation}"), Verse ${shown}`
+    )
+    .setURL(url)
+    .setDescription(pages[index - 1])
+    .setFooter({
+      text: `Page ${index} of ${pages.length} · Kaab'ot ${version()}`,
+      iconURL: "https://www.alislam.org/images/AMC_logo.png",
+    })
+
+  const buttons = [] as ButtonBuilder[]
+  if (pages.length > 1) {
+    const id = (p: number) => `${fiveVolumeButtonPrefix}${chapter}:${verse}:${p}`
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(id(index - 1))
+        .setLabel("◀ Previous")
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(index === 1),
+      new ButtonBuilder()
+        .setCustomId(id(index + 1))
+        .setLabel("Next ▶")
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(index === pages.length)
+    )
+  }
+  buttons.push(
+    new ButtonBuilder()
+      .setStyle(ButtonStyle.Link)
+      .setLabel("📖 Open in Quran")
+      .setURL(url)
+  )
+
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)],
+  }
+}
+
+/** First page of the commentary for a "chapter:verse" query (user numbering). */
+export async function fiveVolumeReply(query: string) {
+  const [, chapterStr, verseStr, rangeStr] =
+    query.match(/(\d+)\s*:\s*(\d+)(?:\s*-\s*(\d+))?/) ?? []
+  if (chapterStr === undefined) {
+    throw new Error("Invalid query format. Use `chapter:verse`, e.g. `2:255`.")
+  }
+  if (rangeStr !== undefined) {
+    throw new Error("The commentary works on one verse at a time, e.g. `2:255`.")
+  }
+  const chapter = parseInt(chapterStr)
+  const verse = parseInt(verseStr)
+  if (chapter < 1 || chapter > 114) {
+    throw new Error(`There is no chapter ${chapter}. The Holy Quran has 114 chapters.`)
+  }
+  if (verse < 1) {
+    throw new Error("Verse numbers start at 1.")
+  }
+  return fiveVolumePage(chapter, verse + (await bismillahOffset(chapter)), 1)
+}
 
 export default {
   name: "5v",
-  description: "Retrieves verse commentary from the five volume commentary.",
+  description: "Commentary on a verse from the Five Volume Commentary.",
   options: [
     {
       name: "query",
-      description: "Chapter and verse. E.g., '1:1'.",
+      description: "Chapter and verse. E.g., '2:255'.",
       type: "string",
       required: true,
     },
   ],
   async command(interaction) {
-    const query = interaction.options.getString("query", true).trim()
-    // Pattern match the components of the query.
-    let [, chapter_or_page_str, verse_str] =
-      query.match(/(\d+)[:\s]+(\d+)?/) ?? []
-    if (chapter_or_page_str === undefined) {
-      throw new Error(
-        "Invalid query format. Query must either be `chapter:verse`, or `page`."
-      )
-    }
-
-    const cacheId = `5v-${chapter_or_page_str}-${verse_str ?? "BADBADBAD"}.jpg`
-    if (verse_str !== undefined) {
-      // See if we already have the page cached for it.
-      // This will result in an arbitrary fs lookup - we really trust regex in
-      // not screwing us over here :v
-      const cachedBuffer = await cache.get("image", cacheId)
-      if (cachedBuffer !== undefined) {
-        await interaction.editReply({ files: [cachedBuffer] })
-        return
-      }
-    }
-
-    // Fetch 5v redirect information.
-    const fvRedirect = await (
-      await fetch(
-        verse_str !== undefined
-          ? `https://www.alislam.org/quran/view/?page=0&region=E51&CR=&verse=${chapter_or_page_str}:${verse_str}`
-          : `https://www.alislam.org/quran/view/?page=${chapter_or_page_str}`,
-        { redirect: "follow" }
-      )
-    ).text()
-
-    let fvPage: string
-
-    // Did alislam.org do a good job?
-    if (fvRedirect.includes("MainImage")) {
-      // No additional redirect work necessary.
-      fvPage = fvRedirect
-    } else {
-      // Do the funny page extraction.
-      const segments = fvRedirect.match(/\d+&region=E\d+&CR=/)
-      if (!segments?.[0]) {
-        throw new Error("Five volume query failed.")
-      }
-
-      // Fetch page information.
-      fvPage = await (
-        await fetch(`https://www.alislam.org/quran/view/?page=${segments[0]}`)
-      ).text()
-    }
-
-    // Parse the webpage.
-    const fakedom = parse(fvPage)
-
-    // Retrieve the page image.
-    const mainImagePathname = fakedom
-      .querySelector("#MainImage")
-      ?.getAttribute("src")
-    const mainImageUrl = `https://www.alislam.org${mainImagePathname}`
-
-    // Download the image.
-    const imageBuffer = await (
-      await fetch(mainImageUrl, { redirect: "follow" })
-    ).arrayBuffer()
-
-    // Load the image into Sharp, flatten transparency to white background.
-    const flattenedImage = await sharp(imageBuffer)
-      .flatten({
-        background: { r: 255, g: 255, b: 255 },
-      })
-      .toBuffer()
-
-    // Post image!
-    await interaction.editReply({ files: [flattenedImage] })
-
-    // Write to cache for subsequent lookups.
-    if (verse_str !== undefined) {
-      cache.set("image", cacheId, flattenedImage)
-    }
+    await interaction.editReply(
+      await fiveVolumeReply(interaction.options.getString("query", true).trim())
+    )
   },
 } as BotCommand
