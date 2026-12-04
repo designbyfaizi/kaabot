@@ -338,7 +338,7 @@ client.on("ready", async () => {
 
 console.log(`Kaab'ot ${version()} @ https://kaabot.org`)
 
-console.log("Source code available at https://github.com/mblouka/kaabot")
+console.log("Source code available at https://github.com/designbyfaizi/kaabot")
 
 // Preload settings.
 await settings()

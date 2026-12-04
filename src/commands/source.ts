@@ -25,12 +25,13 @@ export default {
     await interaction.editReply(
       embed({
         title: "Source code",
-        contents: "https://github.com/mblouka/kaabot",
+        contents:
+          "https://github.com/designbyfaizi/kaabot\n\nA fork of [Kaab'ot by Louka Ménard Blondin](https://github.com/mblouka/kaabot).",
         fields: [
           {
             name: "License",
             value:
-              "This bot is licensed under the GNU Affero General Public License (AGPL) Version 3. For more information, consult [the license file.](https://github.com/mblouka/kaabot/blob/main/LICENSE)",
+              "This bot is licensed under the GNU Affero General Public License (AGPL) Version 3. For more information, consult [the license file.](https://github.com/designbyfaizi/kaabot/blob/main/LICENSE)",
           },
         ],
       })

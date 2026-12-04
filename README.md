@@ -1,109 +1,293 @@
 <p align="center">
 <img width="80" height="80" align="center" src="./logos/logo.svg"><br><Br>
 <b>Kaab'ot</b> is a pretty little Discord bot that provides knowledge related to Islam and from the Holy Quran. Developed as a modern, lightweight replacement to other similar bots.<br><br>
-<a href="https://discord.kaabot.org"><img src="https://dcbadge.vercel.app/api/server/sXbjZzH5zy?style=flat"></a> <a href=""><img src="https://badgen.net/github/release/mblouka/kaabot?color=000000&labelColor=orange"></a> <a href="LICENSE.md"><img src="https://badgen.net/github/license/mblouka/kaabot?color=000000&labelColor=orange" /></a> <a href="https://alislam.org"><img src="https://badgen.net/static/Ahmadiyya/alislam.org/black?color=000000&labelColor=000000&icon=https://raw.githubusercontent.com/mblouka/kaabot/main/logos/ahmadiyya.svg"></a>
+<a href="LICENSE"><img src="https://badgen.net/github/license/designbyfaizi/kaabot?color=000000&labelColor=orange" /></a> <a href="https://alislam.org"><img src="https://badgen.net/static/Ahmadiyya/alislam.org/black?color=000000&labelColor=000000&icon=https://raw.githubusercontent.com/mblouka/kaabot/main/logos/ahmadiyya.svg"></a>
 </p>
 
 ---
 
+> [!NOTE]
+> This is a fork of [Kaab'ot by Louka Ménard Blondin](https://github.com/mblouka/kaabot). It runs on [Bun](https://bun.sh) and adds a plain-text `Quran 2:255` trigger, common (non-Ahmadi) verse numbering, Uthmani or Indo-Pak Arabic, a disk cache, and a working Five Volume Commentary with page buttons. See [What's different in this fork](#whats-different-in-this-fork).
+
 ### Table of Contents
 
-- [Features](#features)
-- [Usage](#usage)
-  - [Self-hosting](#self-hosting)
+- [Quick start](#quick-start)
+- [Typing "Quran 2:255"](#typing-quran-2255)
+- [Commands](#commands)
+- [Self-hosting](#self-hosting)
+  - [1. Create the Discord bot](#1-create-the-discord-bot)
+  - [2. Install and run](#2-install-and-run)
+  - [3. Configure](#3-configure)
+  - [Verse numbering](#verse-numbering)
   - [Library setup](#library-setup)
   - [Geolocalization setup](#geolocalization-setup)
-- [Theology](#theology)
-  - [About Islam](#about-islam)
-  - [Discussion](#discussion)
+  - [Running it as a service](#running-it-as-a-service)
+- [Troubleshooting](#troubleshooting)
+- [What's different in this fork](#whats-different-in-this-fork)
 - [License](#license)
 
 ---
 
-> [!NOTE]
-> This project has reached maturity. As such, there won't be any new features. The public instance of the bot will continue to be maintained for the foreseeable future (as well as bugfixes and general upkeep of functionality).
+## Quick start
 
-## Features
+In any channel the bot can see, type:
 
-- Cite verses from the Holy Quran with the `/verse` command. Provides English, Arabic, and Urdu translations automatically.
+```
+Quran 2:255
+```
 
-  - Analyze the individual Arabic words of each verse by passing the optional `analyse` parameter.
-  - Verses provided from [OpenQuran](https://www.openquran.com/), an easy-to-use Quran search engine.
+The bot replies with the verse in Arabic, then English, with a button that opens it on [alislam.org](https://www.alislam.org/quran/app/). Add `ur` for Urdu, or `5v` for the Five Volume Commentary:
 
-- Cite hadiths from trusted Muslim scholars with the `/hadith` command.
+```
+Quran 2:255 ur
+Quran 2:255 5v
+```
 
-  - Give it a single book name and verse reference (e.g. `bukhari:6594`) and the bot will post the relevant paragraph into chat.
+Everything is also available as slash commands: type `/` in Discord and pick Kaab'ot.
 
-- Retrieve interesting commentary of the Holy Quran with the `/5v` command. Sources commentary from the [Five Volume Commentary](https://www.booksonislam.org/products/five-volume-commentary) collection (thus `5v`).
+## Typing "Quran 2:255"
 
-  - Give it a single verse (e.g. `1:1`) and the bot will post the relevant page of the verse into chat.
+Any message that **mentions the Quran** (`Quran`, `quran`, `Qur'an`) gets every `chapter:verse` in it looked up, wherever it appears in the sentence. Messages that don't mention the Quran are ignored, so times like `10:30` in normal chat never trigger it.
 
-- On-demand retrieval of Salat timings with the `/salat` command, as well as an opt-in notifier/reminder for prayers with configurable location(s).
+| Message | Reply |
+|---|---|
+| `Quran 1:1` | Al-Fatiha, verse 1 |
+| `i want to show u quran 33:33` | 33:33 (works mid-sentence) |
+| `quran 2:255 and 3:5` | Both verses, in one reply |
+| `Quran 2:255-257` | A range of verses |
+| `Quran 1:1 ur` | Adds the Urdu translation |
+| `Quran 2:255 5v` | Five Volume Commentary, with ◀ ▶ page buttons |
+| `quran 2:255 5v and 3:5` | Commentary for 2:255, the verse 3:5 |
+| `Quran class at 10:30 pm` | Nothing (`am`/`pm` times are skipped) |
 
-  - Uses [Nominatim](https://github.com/osm-search/Nominatim) for geolocalization. If you are hosting Kaab'ot yourself, you will also have to host your own Nominatim instance.
-  - **Experimental feature.** Must be manually enabled by administrators of self-hosted bots.
+Rules:
 
-- Fetch Friday Sermons from [Muslim Television Ahmadiyya International](https://beta.mta.tv/).
+- **Options go right after the verse**, separated by spaces: `Quran 1:1 ur`, `Quran 1:1 5v`, `Quran 1:1 ur 5v`. Upper or lower case both work. `Quran 2:255, 5v` (comma) or `Quran 5v 2:255` (before the number) give the normal verse.
+- **Up to 5 references per message.** Repeats are shown once.
+- **A bad reference doesn't block the others**: `Quran 999:1` gets a red error box, the rest still show.
+- **Commentary works on one verse at a time**: `Quran 2:255-257 5v` gives an error.
+- Arabic and English are always shown, so `ar` and `en` are accepted but change nothing.
 
-  - Provides both a permalink on MTA **and** a direct download link to a 1920x1080 (full HD) MP4 of the sermon.
-  - Pass `list` parameter to retrieve the last 10 Friday sermons.
+This needs the **Message Content Intent** (see [Create the Discord bot](#1-create-the-discord-bot)).
 
-- Retrieval of the Bai'at (initiation into Islam) form, as well as the Conditions of Bai'at, with the `/baiat` command.
+## Commands
 
-  - Give it a single index from 1 until 10 and the bot will post the relevant Condition of Bai'at. If no index is provided, it will provide an explanation of Bai'at and a link to the form.
-
-- Access hundreds of selected writings and books from scholars, caliphs and Hazrat Mirza Ghulam Ahmad (a.s.).
-  - Local library can be built from alislam.org with the `npm run books` command. Automatically downloads all PDF files too.
-  - Search results can be curated with `skip` and `limit` parameters to prevent listing of 100+ books all at once in a single message.
-  - `/library search` to search through the library with a keyword (e.g., 'jesus').
-  - `/library get` retrieves a book from its unique identifier. Displays a description, author information, and a download link to an English PDF.
-  - `/library download` uploads a PDF of the book directly into the Discord channel.
-  - `/library author` searches for, and displays information about, an author.
-  - `/library list-books` lists the books from an author.
-  - `/library list-authors` lists all currently indexed authors.
-- Convert between Gregorian and Hijri dates using `/calendar`, understands both precise (e.g., "March 10, 2024") **and** imprecise/relative (e.g., "next friday", "2 weeks from now", etc.) inputs.
+| Command | Options | What it does |
+|---|---|---|
+| `/verse` | `query` (required): `1:1` or `1:1-3`<br>`translations`: `ur` adds Urdu<br>`analysis`: word-by-word breakdown of the Arabic<br>`disregard-bismillah`: override the [numbering](#verse-numbering) for this lookup | A verse or range in Arabic and English, from [OpenQuran](https://www.openquran.com/). `translations` and `analysis` work in single-verse mode only. |
+| `/5v` | `query` (required): `2:255` | Commentary on one verse from the [Five Volume Commentary](https://www.booksonislam.org/products/five-volume-commentary): its own translation, cross-references and notes. Long commentary is split into pages with **◀ Previous** / **Next ▶** buttons; anyone can turn the pages, and the buttons keep working after the bot restarts. |
+| `/hadith` | `query` (required): `book:number`, e.g. `bukhari:6594`<br>`translations`: `en`, `ar`, `ur` | A hadith from [sunnah.com](https://sunnah.com). The book is the sunnah.com collection name (`bukhari`, `muslim`, `abudawud`, `tirmidhi`, …). |
+| `/baiat` | `condition`: 1–10 | One of the Ten Conditions of Bai'at, or (without a number) an explanation of Bai'at with a link to the form. |
+| `/sermons` | `lookup`: `latest` or `list` | The latest Friday Sermon from [MTA](https://www.mta.tv/), with a permalink and a direct 1080p MP4 link; `list` shows the last 10. |
+| `/calendar` | `direction` (required): `to` or `from` the Islamic calendar<br>`date`: e.g. `March 10, 2024`, `next friday`, `2 weeks from now` | Converts between Gregorian and Hijri dates. |
+| `/salat` | `location` (required): a city or region<br>`date`: defaults to today | Prayer times. **Off by default**: needs [geolocalization](#geolocalization-setup). |
+| `/library` | `mode` (required): `search`, `get`, `author`, `list-authors`, `list-books`<br>`query`: keyword, book id or author<br>`limit` (max 10), `skip`: paging | Search and download writings of the Ahmadiyya Muslim Community. **Off by default**: needs the [library](#library-setup). |
+| `/dictionary` | `query` (required): an Arabic word | Arabic definitions. **Experimental, off by default**: needs `UNSAFE=true` (see [Configure](#3-configure)). |
+| `/source` | | Link to this source code and the license. |
+| `/help` | | Where to find the list of commands. |
 
 ## Self-hosting
 
-This project requires [Node.js](https://nodejs.org/en) 20 or above. [Create a Discord bot first, making sure to invite it to your guild(s) immediately after.](https://discord.com/developers/docs/getting-started#step-1-creating-an-app) Then, clone this repository into an empty folder, and create a `.env` file with the following values:
+### 1. Create the Discord bot
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application and open **Bot**.
+2. Under **Privileged Gateway Intents**, turn on **Message Content Intent**. Without it, slash commands work but `Quran 2:255` messages are never seen.
+3. Copy the **token** (Bot → Reset Token) and the **Application ID** (General Information). Keep the token secret: anyone who has it controls the bot.
+4. Invite the bot with **OAuth2 → URL Generator**: scopes `bot` and `applications.commands`, and these permissions:
+   - View Channels
+   - Send Messages
+   - Embed Links
+   - Read Message History (needed to *reply* to a message)
+
+   Don't give it Administrator: it doesn't need it, and a leaked token would then control your whole server.
+5. Run **only one copy** of the bot per token. Two copies would both answer.
+
+### 2. Install and run
+
+Requires [Bun](https://bun.sh) 1.4 or newer (older versions can't read this `bun.lock` format).
 
 ```shell
-# Insert your bot's client ID here.
-DISCORD_BOT_CLIENT="..."
-
-# Insert your bot's token here.
-DISCORD_BOT_SECRET="..."
+git clone https://github.com/designbyfaizi/kaabot
+cd kaabot
+bun install
 ```
 
-Afterwards, run the following commands and the bot will launch automatically:
+Create a `.env` file (see [Configure](#3-configure)), then start it:
 
 ```shell
-npm run build
-# or "pnpm build" if you have pnpm.
-
-npm run books
-# Optional, see below!
-
-npm run start
-# or "pnpm start" if you have pnpm.
+bun start
 ```
+
+The log should end with `Kaab'ot is ready to go! Mashallah!`. On startup the bot registers its slash commands in every server it's in; they can take a minute to appear.
+
+### 3. Configure
+
+There are two places for settings. Secrets go in the **environment** (`.env`); everything else can go in either. Environment variables win over `settings.json`.
+
+#### `.env` (environment variables)
+
+Bun reads `.env` from the folder you start the bot in. Template:
+
+```shell
+# Required: from the Discord Developer Portal.
+DISCORD_BOT_CLIENT="123456789012345678"   # Application ID
+DISCORD_BOT_SECRET="your-bot-token"        # Bot token. Never commit this file!
+
+# Optional: verse numbering. "false" = common numbering, where the Bismillah
+# is not verse 1 (2:1 is "Alif Lam Mim"). Default: true (alislam.org numbering).
+KAABOT_COUNT_BISMILLAH=false
+
+# Optional: script of the Arabic text. "uthmani" or "indopak" (as on alislam.org).
+# Default: indopak.
+KAABOT_ARABIC_SCRIPT=uthmani
+
+# Optional, experimental: enables /dictionary.
+# UNSAFE=true
+
+# Optional: registers all slash commands as /nightly-<name>, for running a test
+# copy of the bot next to the real one.
+# MODE=nightly
+```
+
+`.env`, `settings.json` and `.cache` are already in `.gitignore`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DISCORD_BOT_CLIENT` | (required) | The application ID. |
+| `DISCORD_BOT_SECRET` | (required) | The bot token. |
+| `KAABOT_COUNT_BISMILLAH` | `true` | `false`, `0`, `no` or `off` switch to common numbering. Same as `countBismillah` below. |
+| `KAABOT_ARABIC_SCRIPT` | `indopak` | `uthmani` or `indopak`. Same as `arabicScript` below. |
+| `UNSAFE` | unset | `true` enables the experimental `/dictionary` command. |
+| `MODE` | unset | `nightly` prefixes every command with `nightly-`. |
+
+#### `settings.json` (optional)
+
+Put it in the folder you start the bot in. Every field is optional; missing fields use the defaults below. Template with all fields:
+
+```json
+{
+  "countBismillah": false,
+  "arabicScript": "uthmani",
+  "cache": true,
+  "geolocalizationUrl": "https://nominatim.example.org",
+  "logging": {
+    "logCommandInvocations": true,
+    "logErrors": {
+      "commandRuntime": true,
+      "commandRegistration": true
+    }
+  }
+}
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `countBismillah` | `true` | Count the Bismillah as verse 1 (alislam.org numbering). See [Verse numbering](#verse-numbering). |
+| `arabicScript` | `"indopak"` | `"uthmani"` or `"indopak"`. |
+| `cache` | `true` | Keep verses and commentary on disk in `./.cache`, so each is downloaded only once. |
+| `geolocalizationUrl` | unset | URL of a Nominatim server. Enables `/salat`. |
+| `logging.logCommandInvocations` | `true` | Log each command and `Quran …` message (user and server). |
+| `logging.logErrors.commandRuntime` | `true` | Log errors while answering. |
+| `logging.logErrors.commandRegistration` | `true` | Log errors while registering slash commands. |
+
+JSON has no comments: copy the template without the fields you don't need. With no `settings.json` at all, the bot logs `No "settings.json" file found. Using defaults.`, which is fine.
+
+### Verse numbering
+
+alislam.org counts the Bismillah as **verse 1 of every surah that has one**. Most other Quran editions don't, so their numbers are one lower. Choose with `KAABOT_COUNT_BISMILLAH` / `countBismillah`:
+
+| You type | `true` (default, alislam.org) | `false` (common numbering) |
+|---|---|---|
+| `2:1` | Bismillah | Alif Lam Mim |
+| `2:255` | "Allah — there is no God but He…" is **2:256** | Ayat al-Kursi |
+| `1:1` | Bismillah | Bismillah |
+| `9:1` | First verse of At-Tawbah | First verse of At-Tawbah |
+
+Two surahs are never shifted:
+
+- **Al-Fatiha (1):** the Bismillah is verse 1:1 in every common numbering too.
+- **At-Tawbah (9):** it has no Bismillah.
+
+The setting applies to the `Quran …` trigger, `/verse` and `/5v`. The "Open in Quran" button always opens the matching verse on alislam.org. `/verse` can override it per lookup with `disregard-bismillah`.
 
 ### Library setup
 
-To enable use of `/library` commands, you need to run `npm run books` after installing dependencies. The `books` command will automatically fetch most writings from alislam.org's online library and cache them into the `library` folder, as to prevent users from constantly making requests to alislam.org through the bot. **The resulting library will be quite large, around ~1 GB.**
+To enable `/library`, build the library once:
 
-Not all writings will be retrieved (as not all books are available in PDF format), and building the library is entirely optional, especially if you are not comfortable with scraping the website. However, the `/library` command will not be available if you do not do so.
+```shell
+bun ./books.mjs
+```
+
+It downloads most writings from alislam.org's online library (with PDFs) into `./library`, so users don't send requests to alislam.org through the bot. **The result is large, around 1 GB.** Not every writing is available as PDF, so not all are included. This step is optional; without it `/library` is unavailable.
 
 ### Geolocalization setup
 
-To enable use of `/salat` commands (and anything else that supports geolocalization queries), you have to provide a URL to a [Nominatim](https://github.com/osm-search/Nominatim) backend as the `geolocalizationUrl` field of your `settings.json` file. The bot will automatically detect the setting and enable the relevant commands.
+To enable `/salat`, set `geolocalizationUrl` in `settings.json` to a [Nominatim](https://github.com/osm-search/Nominatim) backend. The bot detects it and enables the command.
 
-The public instance of Kaab'ot uses its own self-hosted backend, but it is _exclusively_ for the use of the public instance (as to avoid overuse from other bots). You will have to host your own if you want to self-host Kaab'ot. If you want to avoid this, just [add](https://add.kaabot.org) the public instance of the bot to your server instead.
+- **Self-hosted Nominatim:** see [this guide](https://github.com/mediagis/nominatim-docker/tree/master/4.4). A cheap VPS with plenty of storage works well.
+- **OpenStreetMap's public Nominatim** (`https://nominatim.openstreetmap.org`): has **strict** rate limits and requires attribution somewhere in your server. Read their [usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 
-[**If you want to self-host Nominatim, please read this guide.**](https://github.com/mediagis/nominatim-docker/tree/master/4.4) I highly recommend using a Docker container on a cheap VPS with a lot of storage so you can import the most geolocalization data possible with minimal setup.
+### Running it as a service
 
-**Alternatively**, you may use [OpenStreetMap's public Nominatim backend](https://nominatim.openstreetmap.org/) for your own self-hosted bot, but do note that it is subject to **strict** rate limits and you will have to display attribution somewhere in your server, which may not be ideal. For more information, read their [usage policy](https://operations.osmfoundation.org/policies/nominatim/).
+Anything that keeps `bun start` running and restarts it on failure works. Notes:
+
+- **Start it in a writable folder.** The bot reads `./settings.json` and writes `./.cache` relative to its working directory.
+- **The cache is safe to delete** (`rm -rf .cache`); it refills by itself.
+- **[sharp](https://sharp.pixelplumbing.com/)** (an image dependency) ships prebuilt binaries that need `libstdc++`. On minimal systems such as NixOS, put it on `LD_LIBRARY_PATH`.
+- **Example systemd unit**, with the token in a root-only file:
+
+  ```ini
+  [Unit]
+  Description=Kaab'ot Discord bot
+  Wants=network-online.target
+  After=network-online.target
+
+  [Service]
+  ExecStart=/usr/local/bin/bun /opt/kaabot/src/index.ts
+  # DISCORD_BOT_CLIENT=… and DISCORD_BOT_SECRET=…, chmod 600
+  EnvironmentFile=/etc/kaabot.env
+  Environment=KAABOT_COUNT_BISMILLAH=false KAABOT_ARABIC_SCRIPT=uthmani
+  DynamicUser=yes
+  StateDirectory=kaabot
+  WorkingDirectory=/var/lib/kaabot
+  Restart=always
+  RestartSec=10
+
+  [Install]
+  WantedBy=multi-user.target
+  ```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `/verse` works, but `Quran 2:255` gets no reply anywhere | Turn on **Message Content Intent** in the Developer Portal (Bot → Privileged Gateway Intents) and restart the bot. |
+| The bot answers in some channels only | It's Discord permissions, not the bot. The bot needs **View Channels, Send Messages, Embed Links and Read Message History** in that channel. Server-wide role permissions lose to a channel's own overrides: add the bot on the **category or channel** (Edit Channel → Permissions). Category permissions only reach channels that are *synced* to the category. **Server Settings → Roles → (bot role) → ⋯ → View Server As Role** shows what the bot can see. |
+| Log shows `Missing Permissions` / `50013` | Send Messages or Embed Links is missing in that channel. |
+| Log shows `160002` | Read Message History is missing in that channel. |
+| Slash commands don't appear | Invite the bot with the `applications.commands` scope, restart it, and wait a minute. |
+| `TokenInvalid` | Wrong or reset token in `DISCORD_BOT_SECRET`. |
+| `Disallowed intents` | Message Content Intent is off in the Developer Portal. |
+| Arabic shows ▯ boxes on Linux | Your system picks a font without the Quranic marks (often DejaVu Sans). Install Noto Naskh Arabic (e.g. `noto-fonts`) and prefer it in `~/.config/fontconfig/fonts.conf`, then fully restart Discord. Windows, macOS and phones are fine. |
+| `Quran 1:1` shows the Bismillah with common numbering | That's correct: Al-Fatiha's verse 1 is the Bismillah in every numbering. |
+| "The Quran API is not responding" | api.openquran.com / api.readquran.app is down for a moment. Verses and commentary already in the cache keep working. |
+
+## What's different in this fork
+
+| Change | Details |
+|---|---|
+| Bun | Runs with `bun start`. The lockfile is `bun.lock`, migrated from pnpm with the same versions. |
+| Plain-text trigger | [`Quran 2:255`](#typing-quran-2255) anywhere in a message, several per message, with `ur` and `5v` options. Needs the Message Content intent. |
+| Verse numbering | `KAABOT_COUNT_BISMILLAH` environment setting. Al-Fatiha is no longer shifted (the original shifted it, so `1:7` found nothing). |
+| Arabic | Full script with diacritics, shown first. Choose Uthmani or Indo-Pak with `KAABOT_ARABIC_SCRIPT`. The `﴿۳۴﴾` verse marks are removed, because they follow alislam.org's numbering. |
+| Discord limits | Long ranges are cut to what fits in an embed. Several references are spread over several replies when needed. |
+| Disk cache | Verses and commentary are saved in `./.cache` and survive restarts. |
+| `/5v` | Works again. The old alislam.org page viewer is gone, so commentary now comes from the API behind the alislam.org Quran app, as text with page buttons. Page-number lookups were removed. |
+
+The Quran text, translations and commentary belong to their publishers (alislam.org / the Ahmadiyya Muslim Community). The bot fetches them on demand and caches them on the server; they are not part of this repository.
 
 ## License
 
-This work is licensed under the GNU Affero General Public License (AGPL) Version 3. For more information, consult [the license file.](/LICENSE)
+This work is licensed under the GNU Affero General Public License (AGPL) Version 3. If you run a modified version as a public bot, you must offer its source to its users. `/source` links to it, so point that at your fork. For more information, consult [the license file](LICENSE).
+
+Original work © 2024 Louka Ménard Blondin.

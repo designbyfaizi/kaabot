@@ -26,7 +26,7 @@ export default {
       embed({
         title: "Commands",
         contents:
-          "A list of core commands can be accessed [here](https://kaabot.org). For a full list, either type in `/` or consult the [repository](https://github.com/mblouka/kaabot?tab=readme-ov-file#features).",
+          "A list of core commands can be accessed [here](https://kaabot.org). For a full list, either type in `/` or consult the [repository](https://github.com/designbyfaizi/kaabot#commands).",
       })
     )
   },
