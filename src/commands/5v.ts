@@ -32,8 +32,20 @@ import version from "../version"
 /** Custom IDs of the page buttons: "5v:<chapter>:<alislam verse>:<page>". */
 export const fiveVolumeButtonPrefix = "5v:"
 
-// Discord allows 4096 characters per embed description; leave some room.
-const pageSize = 3500
+// Characters per page: about one screen. (Discord allows up to 4096.)
+const pageSize = 1500
+
+// Discord picks each line's direction from its first letter, so a commentary
+// line that starts with an Arabic word would be laid out right to left.
+// An invisible left-to-right mark (U+200E) at the start keeps it left to
+// right; the Arabic words inside still read correctly. It goes after any
+// quote/list marker so the markdown still works.
+function leftToRight(markdown: string) {
+  return markdown.replace(
+    /^((?:> ?)*(?:[-*+] |\d+\. )?)(?=\S)/gm,
+    "$1\u200E"
+  )
+}
 
 function toMarkdown(html: string) {
   return NodeHtmlMarkdown.translate(html).trim()
@@ -59,7 +71,7 @@ function fullText(entry: FiveVolumeEntry) {
   for (const note of commentary) {
     parts.push(`**Note ${note.ref}**`, toMarkdown(note.note))
   }
-  return parts.join("\n\n")
+  return leftToRight(parts.join("\n\n"))
 }
 
 /**
