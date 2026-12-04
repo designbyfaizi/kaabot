@@ -29,7 +29,7 @@ import QuranChapters from "../api/OpenQuranChapters"
 import { bismillahOffset } from "../numbering"
 import version from "../version"
 
-/** Custom IDs of the page buttons: "5v:<chapter>:<alislam verse>:<page>:<button>". */
+/** Custom IDs of the page buttons: "5v:<chapter>:<alislam verse>:<page>". */
 export const fiveVolumeButtonPrefix = "5v:"
 
 // Characters per page: about one screen. (Discord allows up to 4096.)
@@ -136,21 +136,18 @@ export async function fiveVolumePage(chapter: number, verse: number, page: numbe
 
   const buttons = [] as ButtonBuilder[]
   if (pages.length > 1) {
-    // The last part only keeps custom IDs unique within the message (Discord
-    // requires that): on page 2, "First" and "Previous" both go to page 1.
-    const button = (label: string, target: number, name: string, disabled: boolean) =>
-      new ButtonBuilder()
-        .setCustomId(`${fiveVolumeButtonPrefix}${chapter}:${verse}:${target}:${name}`)
-        .setLabel(label)
-        .setStyle(name === "next" ? ButtonStyle.Primary : ButtonStyle.Secondary)
-        .setDisabled(disabled)
-    const first = index === 1
-    const last = index === pages.length
+    const id = (p: number) => `${fiveVolumeButtonPrefix}${chapter}:${verse}:${p}`
     buttons.push(
-      button("⏮ First", 1, "first", first),
-      button("◀ Prev", index - 1, "prev", first),
-      button("Next ▶", index + 1, "next", last),
-      button("Last ⏭", pages.length, "last", last)
+      new ButtonBuilder()
+        .setCustomId(id(index - 1))
+        .setLabel("◀ Previous")
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(index === 1),
+      new ButtonBuilder()
+        .setCustomId(id(index + 1))
+        .setLabel("Next ▶")
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(index === pages.length)
     )
   }
   buttons.push(

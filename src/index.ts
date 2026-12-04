@@ -117,8 +117,7 @@ async function onGuildRecognition(
 }
 
 client.on("interactionCreate", async (interaction) => {
-  // Page buttons of the Five Volume Commentary:
-  // "5v:<chapter>:<verse>:<page>:<button>" (older messages lack ":<button>").
+  // Page buttons of the Five Volume Commentary: "5v:<chapter>:<verse>:<page>".
   if (
     interaction.isButton() &&
     interaction.customId.startsWith(fiveVolumeButtonPrefix)
