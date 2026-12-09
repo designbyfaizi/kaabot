@@ -40,6 +40,7 @@ import {
   fiveVolumeReply,
 } from "./commands/5v"
 import settings from "./settings"
+import { findQuranRefs } from "./refs"
 
 // Overwrite logging functions for ~style~.
 const [oldLog, oldWarn, oldError] = [console.log, console.warn, console.error]
@@ -186,38 +187,13 @@ client.on("interactionCreate", async (interaction) => {
   }
 })
 
-// Plain-text trigger. Any message that mentions the Quran gets every
-// chapter:verse reference in it looked up, wherever it appears:
-//   "Quran 1:1", "i want to show u in quran 33:33",
-//   "quran 2:255 and 3:5", "Quran 1:1 ur" (adds Urdu; Arabic and English are always shown),
-//   "Quran 2:255 5v" (Five Volume Commentary, with page buttons).
-// Messages that don't mention the Quran are ignored, so times like "10:30"
-// in normal chat never trigger it.
-const mentionsQuran = /\bqur'?[aā]n\b/i
-const verseRef =
-  /\b(\d{1,3})\s*:\s*(\d{1,3})(?!\d)(?:\s*-\s*(\d{1,3})(?!\d))?((?:\s+(?:en|ar|ur|5v)\b)*)(?!\s*(?:am|pm)\b)/gi
-// Discord allows 10 embeds per message; keep replies readable.
-const maxRefsPerMessage = 5
-
 client.on("messageCreate", async (message) => {
-  if (message.author.bot || !mentionsQuran.test(message.content)) {
+  if (message.author.bot) {
     return
   }
 
-  const refs = new Map<string, string[]>()
-  for (const [, chapter, verse, range, langs] of message.content.matchAll(verseRef)) {
-    const query = `${chapter}:${verse}${range ? `-${range}` : ""}`
-    const translations = [
-      "en",
-      ...langs.trim().toLowerCase().split(/\s+/).filter(Boolean),
-    ]
-    if (!refs.has(query)) {
-      refs.set(query, translations)
-    }
-    if (refs.size === maxRefsPerMessage) {
-      break
-    }
-  }
+  // See refs.ts for what counts as a Quran reference.
+  const refs = findQuranRefs(message.content)
   if (refs.size === 0) {
     return
   }
