@@ -20,8 +20,12 @@ import embed from "../embed"
 import settings from "../settings"
 import { collections } from "../api/Hadith"
 
-/** Everything the bot can do, in one reply (built from the command list). */
-export async function helpReply() {
+/**
+ * Everything the bot can do, in one reply (built from the command list).
+ * `botName` is the bot's Discord username, so each instance titles its help
+ * with its own name ("Alislam Bot" gives "Alislam Help").
+ */
+export async function helpReply(botName = "Kaab'ot") {
   // Loaded here, not at the top: the command list itself imports this file.
   const { enabledCommands } = await import(".")
   const { geolocalizationUrl } = await settings()
@@ -56,7 +60,7 @@ export async function helpReply() {
     .join("\n")
 
   return embed({
-    title: "Kaab'ot help",
+    title: `${botName.replace(/\s+bot$/i, "")} Help`,
     contents:
       "Look up the Holy Quran, its commentary and the ahadith. Full guide in the [README](https://github.com/designbyfaizi/kaabot#readme).",
     fields: [
@@ -74,6 +78,8 @@ export default {
   name: "help",
   description: "Lists everything Kaab'ot can do.",
   async command(interaction) {
-    await interaction.editReply(await helpReply())
+    await interaction.editReply(
+      await helpReply(interaction.client.user.username)
+    )
   },
 } as BotCommand
