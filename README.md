@@ -76,7 +76,7 @@ This needs the **Message Content Intent** (see [Create the Discord bot](#1-creat
 |---|---|---|
 | `/verse` | `query` (required): `1:1` or `1:1-3`<br>`translations`: `ur` adds Urdu<br>`analysis`: word-by-word breakdown of the Arabic<br>`disregard-bismillah`: override the [numbering](#verse-numbering) for this lookup | A verse or range in Arabic and English, from [OpenQuran](https://www.openquran.com/). `translations` and `analysis` work in single-verse mode only. A **📺 Urdu Tafsir (Video)** button opens Hazrat Mirza Tahir Ahmad's (rh) Tarjamatul Quran class at that verse; links to the written tafsirs can be turned on with [`KAABOT_TAFSIR_BOOKS`](#3-configure). |
 | `/5v` | `query` (required): `2:255` | Commentary on one verse from the [Five Volume Commentary](https://www.booksonislam.org/products/five-volume-commentary): its own translation, cross-references and notes. Long commentary is split into pages with **◀ Previous** / **Next ▶** buttons; anyone can turn the pages, and the buttons keep working after the bot restarts. |
-| `/hadith` | `query` (required): `book:number`, e.g. `bukhari:6594`<br>`translations`: `en`, `ar`, `ur` | A hadith from [sunnah.com](https://sunnah.com). The book is the sunnah.com collection name (`bukhari`, `muslim`, `abudawud`, `tirmidhi`, …). |
+| `/hadith` | `query` (required): `book:number`, e.g. `bukhari:6594` or `muslim:2937a`; a sunnah.com link works too<br>`translations`: `ar`, `ur` (English is always shown) | A hadith from [hadith-api](https://github.com/fawazahmed0/hadith-api) (public domain): `bukhari`, `muslim`, `abudawud`, `tirmidhi`, `nasai`, `ibnmajah`, `malik`, `nawawi`, `qudsi`, `dehlawi`. Numbers are sunnah.com's, with an **Open in Sunnah** button for the six major books. Grades are shown where the collection has them. |
 | `/baiat` | `condition`: 1–10 | One of the Ten Conditions of Bai'at, or (without a number) an explanation of Bai'at with a link to the form. |
 | `/sermons` | `lookup`: `latest` or `list` | The latest Friday Sermon from [MTA](https://www.mta.tv/), with a permalink and a direct 1080p MP4 link; `list` shows the last 10. |
 | `/calendar` | `direction` (required): `to` or `from` the Islamic calendar<br>`date`: e.g. `March 10, 2024`, `next friday`, `2 weeks from now` | Converts between Gregorian and Hijri dates. |
@@ -291,6 +291,7 @@ Anything that keeps `bun start` running and restarts it on failure works. Notes:
 | Disk cache | Verses and commentary are saved in `./.cache` and survive restarts. |
 | `/5v` | Works again. The old alislam.org page viewer is gone, so commentary now comes from the API behind the alislam.org Quran app, as text with page buttons. Page-number lookups were removed. |
 | Tafsir links | Verse replies get a **📺 Urdu Tafsir (Video)** button (Tarjamatul Quran class, at the verse), from the same API. Links to the written tafsirs are optional (`KAABOT_TAFSIR_BOOKS`). |
+| `/hadith` | Works again. sunnah.com blocks the bot, so hadith now come from [hadith-api](https://github.com/fawazahmed0/hadith-api), keeping sunnah.com's numbers (including Sahih Muslim's `2937a` style). Accepts pasted sunnah.com links and shows grades. |
 
 The Quran text, translations and commentary belong to their publishers (alislam.org / the Ahmadiyya Muslim Community). The bot fetches them on demand and caches them on the server; they are not part of this repository.
 

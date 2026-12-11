@@ -18,69 +18,99 @@
 import { BotCommand } from "."
 
 import embed from "../embed"
-import hadith from "../api/Hadith"
+import hadith, { collections, type HadithLanguage } from "../api/Hadith"
+
+const languageNames: Record<HadithLanguage, string> = {
+  en: "English",
+  ar: "Arabic",
+  ur: "Urdu",
+}
+
+/**
+ * Looks up a hadith and returns the reply message.
+ * `query` is "book:number" ("bukhari:6594", "muslim 2937a") or a sunnah.com
+ * or hadithweb.com link.
+ */
+export async function hadithReply(query: string, languages: HadithLanguage[]) {
+  // A pasted link: keep only the "muslim:2937a" part.
+  const ref = query.trim().replace(/^https?:\/\/\S*\//i, "")
+  const [, book, number] = ref.match(/^([a-z][a-z\s'`-]*?)\s*[:\s]\s*(\d+[a-z]?)$/i) ?? []
+  if (book === undefined) {
+    throw new Error(
+      "Invalid query format. Use `book:number`, e.g. `bukhari:6594` or `muslim:2937a`."
+    )
+  }
+
+  const found = await hadith(book, number, languages)
+
+  // Main text: English if there is one, else the first language we have.
+  const main = found.text.en ?? found.text.ar ?? found.text.ur
+  const fields = [] as { name: string; value: string }[]
+  for (const lang of ["ar", "ur"] as const) {
+    if (!languages.includes(lang)) {
+      continue
+    }
+    fields.push({
+      name: languageNames[lang],
+      value: clip(
+        found.text[lang] ??
+          (collections[found.collectionId].languages.includes(lang)
+            ? `No ${languageNames[lang]} text for this hadith.`
+            : `${found.collectionName} has no ${languageNames[lang]} translation.`),
+        1024
+      ),
+    })
+  }
+  if (found.grades.length > 0) {
+    fields.push({ name: "Grade", value: clip(found.grades.join("\n"), 1024) })
+  }
+
+  return embed({
+    title: `${found.collectionName} ${found.reference}`,
+    contents: clip(
+      `${found.book ? `**${found.book}**\n\n` : ""}${
+        main ?? "No text available for this hadith."
+      }`,
+      4096
+    ),
+    href: found.sunnahUrl,
+    fields,
+    buttons: found.sunnahUrl
+      ? [{ text: "💬 Open in Sunnah", url: found.sunnahUrl }]
+      : undefined,
+  })
+}
+
+/** Shortens text to Discord's length limits. */
+function clip(text: string, max: number) {
+  return text.length <= max ? text : text.slice(0, max - 1) + "…"
+}
 
 export default {
   name: "hadith",
-  description: "Retrieves a hadith from the many Hadith collections.",
+  description: "Retrieves a hadith from the major Hadith collections.",
   options: [
     {
       name: "query",
-      description: "Book and id. E.g., 'bukhari:6594'.",
+      description: "Book and number, e.g. 'bukhari:6594' or 'muslim:2937a'. A sunnah.com link works too.",
       type: "string",
       required: true,
     },
 
     {
       name: "translations",
-      description: "Accepted values: en, ar, ur.",
+      description: "Extra languages besides English: ar, ur. E.g. 'ar,ur'.",
       type: "string",
       required: false,
     },
   ],
   async command(interaction) {
-    const translations = interaction.options
-      .getString("translations", false)
-      ?.split(",")
-      .map((t) => t.toLowerCase().trim()) ?? ["en"]
-    const query = interaction.options.getString("query", true).trim()
-    // Pattern match the components of the query.
-    let [, book_str, id_str] = query.match(/([\w\s]+)[:\s]+(\d+)/) ?? []
-    if (book_str === undefined) {
-      throw new Error("Invalid query format.")
-    }
-    book_str = book_str.toLowerCase().replace(/[\s-]/g, "")
-
-    // Lookup the hadith.
-    const foundHadith = await hadith(book_str, id_str)
-
-    const fields = [] as { name: string; value: string }[]
-    if (translations.includes("ar")) {
-      fields.push({
-        name: "Arabic",
-        value: foundHadith.translations.arabic ?? "No Arabic text found.",
-      })
-    }
-    if (translations.includes("ur")) {
-      fields.push({
-        name: "Urdu",
-        value: foundHadith.translations.urdu ?? "No Urdu text found.",
-      })
-    }
-
+    const languages = (interaction.options.getString("translations", false) ?? "en")
+      .split(",")
+      .map((t) => t.toLowerCase().trim())
+      .filter((t): t is HadithLanguage => t === "en" || t === "ar" || t === "ur")
     await interaction.editReply(
-      embed({
-        title: `${foundHadith.bookName} - ${foundHadith.id}`,
-        contents: foundHadith.translations.english!,
-        href: `https://sunnah.com/${book_str}:${id_str}`,
-        fields,
-        buttons: [
-          {
-            text: "💬 Open in Sunnah",
-            url: `https://sunnah.com/${book_str}:${id_str}`,
-          },
-        ],
-      })
+      await hadithReply(interaction.options.getString("query", true), languages)
     )
   },
 } as BotCommand
