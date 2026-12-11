@@ -158,7 +158,7 @@ export async function verseReply({
 /** Button to the Tarjamatul Quran class video, if the verse has one. */
 function tafsirButtons(tafsir: TafsirLinks | undefined) {
   return tafsir?.video
-    ? [{ text: "📺 Tafsir class (Urdu)", url: tafsir.video }]
+    ? [{ text: "📺 Urdu Tafsir (Video)", url: tafsir.video }]
     : []
 }
 
