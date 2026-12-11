@@ -7,12 +7,13 @@
 ---
 
 > [!NOTE]
-> This is a fork of [Kaab'ot by Louka Ménard Blondin](https://github.com/mblouka/kaabot). It runs on [Bun](https://bun.sh) and adds a plain-text `Quran 2:255` trigger, common (non-Ahmadi) verse numbering, Uthmani or Indo-Pak Arabic, a disk cache, and a working Five Volume Commentary with page buttons. See [What's different in this fork](#whats-different-in-this-fork).
+> This is a fork of [Kaab'ot by Louka Ménard Blondin](https://github.com/mblouka/kaabot). It runs on [Bun](https://bun.sh) and adds plain-text `Quran 2:255` and `Bukhari 7` triggers, a working `/hadith`, common (non-Ahmadi) verse numbering, Uthmani or Indo-Pak Arabic, a disk cache, and a working Five Volume Commentary with page buttons. See [What's different in this fork](#whats-different-in-this-fork).
 
 ### Table of Contents
 
 - [Quick start](#quick-start)
 - [Typing "Quran 2:255"](#typing-quran-2255)
+  - [Hadith: "Bukhari 7"](#hadith-bukhari-7)
 - [Commands](#commands)
 - [Self-hosting](#self-hosting)
   - [1. Create the Discord bot](#1-create-the-discord-bot)
@@ -67,6 +68,21 @@ Rules:
 - **A bad reference doesn't block the others**: `Quran 999:1` gets a red error box, the rest still show.
 - **Commentary works on one verse at a time**: `Quran 2:255-257 5v` gives an error.
 - Arabic and English are always shown, so `ar` and `en` are accepted but change nothing.
+
+### Hadith: "Bukhari 7"
+
+A hadith collection's name followed by a number works the same way, no keyword needed. Numbers are sunnah.com's (see [`/hadith`](#commands)).
+
+| Message | Reply |
+|---|---|
+| `Bukhari 7` | Sahih al-Bukhari 7, with page buttons if it's long |
+| `sahih bukhari 6594 ur` | Adds the Urdu translation (`ar` adds Arabic) |
+| `Abu Dawud 1`, `Tirmidhi 1`, `Nasai 5`, `Ibn Majah 4` | Spelling variants work: `Abu Daud`, `Jami at-Tirmidhi`, `Ibn-e-Maja`, … |
+| `Bukhari hadith 7`, `Bukhari #7`, `bukhari:7` | Same as `Bukhari 7` |
+| `Muslim 2937a`, `Muslim:8`, `Sahih Muslim 8`, `Muslim hadith 8` | Sahih Muslim |
+| `I've been Muslim 5 years` | Nothing |
+
+"Muslim" and "Malik" are also ordinary words and names, so `Muslim 8` or `Malik 3` alone don't trigger it. Use `Sahih Muslim 8`, `Muslim:8`, `Muslim hadith 8`, or a letter (`Muslim 2937a`); for Malik, `Muwatta Malik 3` or `Malik:3`. Quran and hadith references can be mixed in one message, 5 in total.
 
 This needs the **Message Content Intent** (see [Create the Discord bot](#1-create-the-discord-bot)).
 
@@ -291,7 +307,7 @@ Anything that keeps `bun start` running and restarts it on failure works. Notes:
 | Disk cache | Verses and commentary are saved in `./.cache` and survive restarts. |
 | `/5v` | Works again. The old alislam.org page viewer is gone, so commentary now comes from the API behind the alislam.org Quran app, as text with page buttons. Page-number lookups were removed. |
 | Tafsir links | Verse replies get a **📺 Urdu Tafsir (Video)** button (Tarjamatul Quran class, at the verse), from the same API. Links to the written tafsirs are optional (`KAABOT_TAFSIR_BOOKS`). |
-| `/hadith` | Works again. sunnah.com blocks the bot, so hadith now come from [hadith-api](https://github.com/fawazahmed0/hadith-api), keeping sunnah.com's numbers (including Sahih Muslim's `2937a` style). Accepts pasted sunnah.com links, shows grades, and pages long hadith. |
+| `/hadith` | Works again. sunnah.com blocks the bot, so hadith now come from [hadith-api](https://github.com/fawazahmed0/hadith-api), keeping sunnah.com's numbers (including Sahih Muslim's `2937a` style). Accepts pasted sunnah.com links, shows grades, and pages long hadith. Typing [`Bukhari 7`](#hadith-bukhari-7) in chat works too. |
 
 The Quran text, translations and commentary belong to their publishers (alislam.org / the Ahmadiyya Muslim Community). The bot fetches them on demand and caches them on the server; they are not part of this repository.
 

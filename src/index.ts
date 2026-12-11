@@ -39,10 +39,10 @@ import {
   fiveVolumePage,
   fiveVolumeReply,
 } from "./commands/5v"
-import { hadithButtonPrefix, hadithPage } from "./commands/hadith"
+import { hadithButtonPrefix, hadithPage, hadithReply } from "./commands/hadith"
 import { type HadithLanguage } from "./api/Hadith"
 import settings from "./settings"
-import { findQuranRefs } from "./refs"
+import { findHadithRefs, findQuranRefs, maxRefsPerMessage } from "./refs"
 
 // Overwrite logging functions for ~style~.
 const [oldLog, oldWarn, oldError] = [console.log, console.warn, console.error]
@@ -219,17 +219,23 @@ client.on("messageCreate", async (message) => {
     return
   }
 
-  // See refs.ts for what counts as a Quran reference.
+  // See refs.ts for what counts as a Quran or hadith reference.
   const refs = findQuranRefs(message.content)
-  if (refs.size === 0) {
+  const hadithRefs = findHadithRefs(
+    message.content,
+    maxRefsPerMessage - refs.size
+  )
+  if (refs.size === 0 && hadithRefs.size === 0) {
     return
   }
 
   const { logging } = await settings()
 
   if (logging?.logCommandInvocations) {
+    const list = (m: Map<string, string[]>) =>
+      [...m].map(([q, t]) => `${q} ${t.join(",")}`).join("; ")
     console.log(
-      `Msg quran(${[...refs].map(([q, t]) => `${q} ${t.join(",")}`).join("; ")}) user=${
+      `Msg quran(${list(refs)}) hadith(${list(hadithRefs)}) user=${
         message.author.id
       }(${message.author.username}) guild=${
         message.guild?.id ?? "undefined"
@@ -239,9 +245,24 @@ client.on("messageCreate", async (message) => {
 
   // Look all references up in parallel; a failed one becomes an error embed
   // in its place instead of hiding the others.
+  const lookups = [
+    ...[...refs].map(([query, translations]) => ({ kind: "quran", query, translations })),
+    ...[...hadithRefs].map(([query, translations]) => ({ kind: "hadith", query, translations })),
+  ]
   const replies = await Promise.all(
-    [...refs].map(async ([query, translations]) => {
+    lookups.map(async ({ kind, query, translations }) => {
       try {
+        if (kind === "hadith") {
+          const reply = await hadithReply(
+            query,
+            translations as HadithLanguage[]
+          )
+          // Own message when it has page buttons, like the commentary.
+          const paged = reply.components.some((row) =>
+            row.toJSON().components.some((c) => "custom_id" in c)
+          )
+          return { ...reply, standalone: paged }
+        }
         if (translations.includes("5v")) {
           // Own message, so its page buttons only ever edit this commentary.
           return { ...(await fiveVolumeReply(query)), standalone: true }

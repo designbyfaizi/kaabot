@@ -84,3 +84,78 @@ export function findQuranRefs(content: string) {
   }
   return refs
 }
+
+// Plain-text hadith trigger: a collection name followed by a number,
+// anywhere in a message:
+//   "Bukhari 7", "sahih bukhari 6594 ur", "abu dawud:1", "Bukhari hadith 7",
+//   "Muslim 2937a" (sunnah.com numbering, letters included).
+// "Muslim" and "Malik" are also ordinary words and names ("Muslim 5 years"),
+// so on their own they need a colon, a letter, or a word like "hadith":
+// "Muslim:8", "Muslim 2937a", "Muslim hadith 8", "Sahih Muslim 8".
+const hadithBooks = [
+  "(?:sahih\\s+)?(?:al[-\\s]?)?bukh[aā]ri",
+  "sahih\\s+muslim",
+  "muslim",
+  "(?:sunan\\s+)?ab[iu]\\s*da(?:wu|oo|u)d",
+  "(?:jami`?'?\\s*)?(?:at[-\\s]?)?tirmidh?i",
+  "(?:sunan\\s+)?(?:an[-\\s]?)?nasa'?a?i",
+  "(?:sunan\\s+)?ibn[-\\s]*e?[-\\s]*majah?",
+  "muwatt?a(?:\\s+(?:imam\\s+)?malik)?",
+  "malik",
+  "(?:40\\s+hadith\\s+)?(?:an[-\\s]?)?nawawi",
+  "(?:hadith\\s+)?qudsi",
+  "dehlawi",
+]
+const hadithRef = new RegExp(
+  `(?<![\\p{L}])(${hadithBooks.join("|")})` + // collection
+    `(\\s*:\\s*|,?\\s+(?:hadith|no\\.?|number|#)\\s*|\\s*#\\s*|\\s+)` + // separator
+    `(\\d{1,5})([a-z])?(?![\\p{L}\\d])` + // number, maybe with a letter
+    `((?:\\s+(?:en|ar|ur)\\b)*)`, // extra languages
+  "giu"
+)
+
+/** Collection id (as in api/Hadith.ts) for a matched collection name. */
+function hadithCollectionId(name: string) {
+  const n = name.toLowerCase()
+  if (n.includes("bukh")) return "bukhari"
+  if (n.includes("muslim")) return "muslim"
+  if (/da(?:wu|oo|u)d$/.test(n)) return "abudawud"
+  if (n.includes("tirmid")) return "tirmidhi"
+  if (n.includes("nasa")) return "nasai"
+  if (n.includes("maja")) return "ibnmajah"
+  if (n.includes("muwat") || n.includes("malik")) return "malik"
+  if (n.includes("nawawi")) return "nawawi"
+  if (n.includes("qudsi")) return "qudsi"
+  return "dehlawi"
+}
+
+/**
+ * Finds the hadith references in a message, as "collection:number" mapped to
+ * the languages asked for. At most `limit` of them.
+ */
+export function findHadithRefs(content: string, limit = maxRefsPerMessage) {
+  const refs = new Map<string, string[]>()
+  if (limit <= 0) {
+    return refs
+  }
+  for (const match of content.matchAll(hadithRef)) {
+    const [, name, separator, number, letter, langs] = match
+    // A bare "Muslim 5" / "Malik 5" is more likely ordinary chat.
+    const bare = /^(muslim|malik)$/i.test(name) && /^\s+$/.test(separator)
+    if (bare && !letter) {
+      continue
+    }
+    const query = `${hadithCollectionId(name)}:${number}${letter?.toLowerCase() ?? ""}`
+    const languages = [
+      "en",
+      ...langs.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    ]
+    if (!refs.has(query)) {
+      refs.set(query, languages)
+    }
+    if (refs.size === limit) {
+      break
+    }
+  }
+  return refs
+}
