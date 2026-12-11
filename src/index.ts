@@ -32,7 +32,7 @@ import {
 import cache from "./cache"
 import version from "./version"
 import embed from "./embed"
-import commands, { build } from "./commands"
+import commands, { build, enabledCommands } from "./commands"
 import { verseReply } from "./commands/verse"
 import {
   fiveVolumeButtonPrefix,
@@ -87,13 +87,16 @@ const client = new Client({
 })
 const globalRest = new REST().setToken(secret)
 
+// Only the enabled commands are registered, so disabled ones (see
+// KAABOT_DISABLED_COMMANDS) don't show up in Discord's "/" menu at all.
+const activeCommands = await enabledCommands()
 let globalCmds: RESTPostAPIChatInputApplicationCommandsJSONBody[]
 if (mode === "nightly") {
-  globalCmds = commands.map((cmd) =>
+  globalCmds = activeCommands.map((cmd) =>
     build({ ...cmd, name: `nightly-${cmd.name}` }).toJSON()
   )
 } else {
-  globalCmds = commands.map((cmd) => build(cmd).toJSON())
+  globalCmds = activeCommands.map((cmd) => build(cmd).toJSON())
 }
 
 async function onGuildRecognition(
@@ -168,11 +171,26 @@ client.on("interactionCreate", async (interaction) => {
     return
   }
 
-  const existingCommand = commands.find(
-    (cmd) =>
-      (mode === "nightly" ? `nightly-${cmd.name}` : cmd.name) ===
-      interaction.commandName
+  const commandName = (cmd: { name: string }) =>
+    mode === "nightly" ? `nightly-${cmd.name}` : cmd.name
+  const existingCommand = activeCommands.find(
+    (cmd) => commandName(cmd) === interaction.commandName
   )
+  // A disabled command can linger in someone's Discord until it refreshes.
+  if (
+    existingCommand === undefined &&
+    commands.some((cmd) => commandName(cmd) === interaction.commandName)
+  ) {
+    try {
+      await interaction.reply({
+        content: "This command is turned off on this bot.",
+        ephemeral: true,
+      })
+    } catch (e) {
+      console.error(e)
+    }
+    return
+  }
   if (existingCommand !== undefined) {
     const { logging } = await settings()
 

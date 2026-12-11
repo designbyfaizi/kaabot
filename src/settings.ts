@@ -54,6 +54,14 @@ export interface KaabotSettings {
   readonly tafsirBooks: boolean
 
   /**
+   * Slash commands to turn off, by name (e.g. `["source", "baiat"]`). They are
+   * not registered with Discord and not listed by /help. Defaults to none.
+   * The environment variable `KAABOT_DISABLED_COMMANDS=source,baiat`
+   * overrides it.
+   */
+  readonly disabledCommands: string[]
+
+  /**
    * Logging options, for usage analysis & development.
    * Defaults with everything enabled.
    */
@@ -87,6 +95,7 @@ const defaultSettings = {
   countBismillah: true,
   arabicScript: "indopak",
   tafsirBooks: false,
+  disabledCommands: [] as string[],
   logging: {
     logErrors: {
       commandRuntime: true,
@@ -133,6 +142,16 @@ export default async function settings() {
   if (tafsirBooksEnv !== undefined) {
     _settingsCache = { ..._settingsCache, tafsirBooks: !isOff(tafsirBooksEnv) }
   }
+  const disabledCommandsEnv = process.env.KAABOT_DISABLED_COMMANDS
+  if (disabledCommandsEnv !== undefined) {
+    _settingsCache = {
+      ..._settingsCache,
+      disabledCommands: disabledCommandsEnv
+        .split(",")
+        .map((name) => name.trim().toLowerCase().replace(/^\//, ""))
+        .filter(Boolean),
+    }
+  }
   const arabicScriptEnv = process.env.KAABOT_ARABIC_SCRIPT?.trim().toLowerCase()
   if (arabicScriptEnv === "indopak" || arabicScriptEnv === "uthmani") {
     _settingsCache = { ..._settingsCache, arabicScript: arabicScriptEnv }
@@ -147,6 +166,11 @@ export default async function settings() {
       _settingsCache.countBismillah ? "" : "not "
     }counted as verse 1.`
   )
+  if (_settingsCache.disabledCommands.length > 0) {
+    console.log(
+      `Disabled commands: ${_settingsCache.disabledCommands.map((c) => `/${c}`).join(", ")}.`
+    )
+  }
   console.log(
     `Written tafsir links: ${_settingsCache.tafsirBooks ? "on" : "off"}.`
   )

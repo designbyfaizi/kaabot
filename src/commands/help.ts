@@ -23,12 +23,12 @@ import { collections } from "../api/Hadith"
 /** Everything the bot can do, in one reply (built from the command list). */
 export async function helpReply() {
   // Loaded here, not at the top: the command list itself imports this file.
-  const { default: commands } = await import(".")
+  const { enabledCommands } = await import(".")
   const { geolocalizationUrl } = await settings()
   const prefix = process.env.MODE === "nightly" ? "nightly-" : ""
 
-  // Leave out commands that aren't set up on this instance.
-  const available = commands.filter(
+  // Enabled commands, minus those not set up on this instance.
+  const available = (await enabledCommands()).filter(
     (cmd) =>
       !(cmd.name === "salat" && !geolocalizationUrl) &&
       !(cmd.name === "dictionary" && process.env.UNSAFE !== "true")

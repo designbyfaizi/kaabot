@@ -101,7 +101,7 @@ This needs the **Message Content Intent** (see [Create the Discord bot](#1-creat
 | `/library` | `mode` (required): `search`, `get`, `author`, `list-authors`, `list-books`<br>`query`: keyword, book id or author<br>`limit` (max 10), `skip`: paging | Search and download writings of the Ahmadiyya Muslim Community. **Off by default**: needs the [library](#library-setup). |
 | `/dictionary` | `query` (required): an Arabic word | Arabic definitions. **Experimental, off by default**: needs `UNSAFE=true` (see [Configure](#3-configure)). |
 | `/source` | | Link to this source code and the license. |
-| `/help` | | Everything in one reply: the chat shortcuts (`Quran 2:255`, `Bukhari 7`), every command, and the hadith collections with their languages. Commands not set up on the server are left out. |
+| `/help` | | Everything in one reply: the chat shortcuts (`Quran 2:255`, `Bukhari 7`), the enabled commands, and the hadith collections with their languages. Commands turned off with [`KAABOT_DISABLED_COMMANDS`](#3-configure), or not set up on the server, are left out. |
 
 ## Self-hosting
 
@@ -162,6 +162,10 @@ KAABOT_ARABIC_SCRIPT=uthmani
 # Default: false.
 # KAABOT_TAFSIR_BOOKS=true
 
+# Optional: slash commands to turn off, comma-separated. They disappear from
+# Discord's "/" menu and from /help. Default: none.
+# KAABOT_DISABLED_COMMANDS=source,sermons,calendar,library,baiat
+
 # Optional, experimental: enables /dictionary.
 # UNSAFE=true
 
@@ -178,6 +182,7 @@ KAABOT_ARABIC_SCRIPT=uthmani
 | `DISCORD_BOT_SECRET` | (required) | The bot token. |
 | `KAABOT_COUNT_BISMILLAH` | `true` | `false`, `0`, `no` or `off` switch to common numbering. Same as `countBismillah` below. |
 | `KAABOT_ARABIC_SCRIPT` | `indopak` | `uthmani` or `indopak`. Same as `arabicScript` below. |
+| `KAABOT_DISABLED_COMMANDS` | unset | Comma-separated command names to turn off, e.g. `source,baiat`. Same as `disabledCommands` below. |
 | `KAABOT_TAFSIR_BOOKS` | `false` | `true` lists the written tafsirs under single-verse replies. Same as `tafsirBooks` below. |
 | `UNSAFE` | unset | `true` enables the experimental `/dictionary` command. |
 | `MODE` | unset | `nightly` prefixes every command with `nightly-`. |
@@ -191,6 +196,7 @@ Put it in the folder you start the bot in. Every field is optional; missing fiel
   "countBismillah": false,
   "arabicScript": "uthmani",
   "tafsirBooks": false,
+  "disabledCommands": ["source", "baiat"],
   "cache": true,
   "geolocalizationUrl": "https://nominatim.example.org",
   "logging": {
@@ -207,6 +213,7 @@ Put it in the folder you start the bot in. Every field is optional; missing fiel
 |---|---|---|
 | `countBismillah` | `true` | Count the Bismillah as verse 1 (alislam.org numbering). See [Verse numbering](#verse-numbering). |
 | `arabicScript` | `"indopak"` | `"uthmani"` or `"indopak"`. |
+| `disabledCommands` | `[]` | Commands to turn off. They aren't registered with Discord (so they leave the `/` menu the next time the bot starts) and `/help` doesn't list them. Someone whose Discord still shows an old copy gets "This command is turned off on this bot." |
 | `tafsirBooks` | `false` | Add a **Tafsir** field to single-verse replies, linking each written tafsir on the alislam.org library that covers the verse. The tafsir class button is shown either way. |
 | `cache` | `true` | Keep verses and commentary on disk in `./.cache`, so each is downloaded only once. |
 | `geolocalizationUrl` | unset | URL of a Nominatim server. Enables `/salat`. |

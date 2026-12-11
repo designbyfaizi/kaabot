@@ -16,6 +16,7 @@
  */
 
 import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js"
+import settings from "../settings"
 
 // Import & export stuff.
 import source from "./source"
@@ -29,7 +30,7 @@ import hadith from "./hadith"
 import baiat from "./baiat"
 import dictionary from "./dictionary"
 import help from "./help"
-export default [
+const all = [
   source,
   verse,
   salat,
@@ -42,6 +43,26 @@ export default [
   dictionary,
   help,
 ]
+export default all
+
+/**
+ * The commands that are turned on: all of them, minus the `disabledCommands`
+ * setting (`KAABOT_DISABLED_COMMANDS`).
+ */
+let warnedUnknown = false
+export async function enabledCommands() {
+  const { disabledCommands } = await settings()
+  const known = all.map((cmd) => cmd.name)
+  for (const name of warnedUnknown ? [] : disabledCommands) {
+    if (!known.includes(name)) {
+      console.warn(
+        `Unknown command "${name}" in KAABOT_DISABLED_COMMANDS (known: ${known.join(", ")}).`
+      )
+    }
+  }
+  warnedUnknown = true
+  return all.filter((cmd) => !disabledCommands.includes(cmd.name))
+}
 
 export interface BotCommandOption {
   readonly name: string
