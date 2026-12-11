@@ -74,7 +74,7 @@ export async function hadithPage(
         "en"
 
   const text =
-    found.text[lang] ??
+    (lang === "en" && found.text.en ? formatEnglish(found.text.en) : found.text[lang]) ??
     (collection.languages.includes(lang)
       ? `_No ${languageNames[lang]} text for this hadith._`
       : `_${found.collectionName} has no ${languageNames[lang]} translation._`)
@@ -99,6 +99,14 @@ export async function hadithPage(
     })
   if (found.sunnahUrl) {
     embed = embed.setURL(found.sunnahUrl)
+  }
+  if (found.inBook) {
+    const { book, hadith } = found.inBook
+    embed = embed.addFields({
+      name: "In-book reference",
+      value: book === 0 ? `Introduction, Hadith ${hadith}` : `Book ${book}, Hadith ${hadith}`,
+      inline: true,
+    })
   }
   if (found.grades.length > 0) {
     embed = embed.addFields({
@@ -153,6 +161,19 @@ export async function hadithPage(
       .filter((row) => row.length > 0)
       .map((row) => new ActionRowBuilder<ButtonBuilder>().addComponents(row)),
   }
+}
+
+/**
+ * Discord formatting for the English text:
+ * - The translation writes the letter ʿayn as a backtick (`Abdullah), which
+ *   Discord would read as code formatting, so backticks are escaped.
+ * - "Narrated Anas:The Prophet…" becomes a bold "Narrated Anas:" line, as on
+ *   sunnah.com.
+ */
+function formatEnglish(text: string) {
+  return text
+    .replace(/`/g, "\\`")
+    .replace(/^(Narrated [^:\n]{1,100}):\s*/, "**$1:**\n")
 }
 
 /**

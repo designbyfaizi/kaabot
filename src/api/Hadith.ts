@@ -83,6 +83,8 @@ export interface Hadith {
   reference: string
   /** Book (chapter) of the collection, e.g. "The Book of Tribulations". */
   book?: string
+  /** Position inside the collection, as sunnah.com's "In-book reference". Book 0 is the Introduction. */
+  inBook?: { book: number; hadith: number }
   /** Gradings by scholars, e.g. "Al-Albani: Sahih". */
   grades: string[]
   text: Partial<Record<HadithLanguage, string>>
@@ -140,7 +142,7 @@ export default async function hadith(
   wanted.forEach((lang, i) => {
     const t = entries[i].hadiths[0]?.text?.trim()
     if (t) {
-      text[lang] = t
+      text[lang] = lang === "en" ? tidyEnding(t) : t
     }
   })
 
@@ -155,6 +157,7 @@ export default async function hadith(
     collectionName: collection.name,
     reference: shown,
     book: book || undefined,
+    inBook: english.hadiths[0]?.reference,
     grades,
     text,
     sunnahUrl: collection.sunnah
@@ -170,7 +173,20 @@ interface EditionFile {
     arabicnumber?: string | number | null
     text: string
     grades?: { name: string; grade: string }[]
+    reference?: { book: number; hadith: number }
   }[]
+}
+
+/**
+ * The English texts almost always lose their last characters: the full stop,
+ * and the closing quote if one was open (`…made your chief` where
+ * sunnah.com has `…made your chief."`). Puts the ending back when the text
+ * ends on a word or a closing bracket; other endings are left alone.
+ */
+function tidyEnding(text: string) {
+  const openQuote = (text.match(/"/g) ?? []).length % 2 === 1
+  const stop = /[\p{L})]$/u.test(text) ? "." : ""
+  return `${text}${stop}${openQuote ? '"' : ""}`
 }
 
 /** One hadith in one language, cached on disk. */
