@@ -142,14 +142,17 @@ client.on("interactionCreate", async (interaction) => {
     return
   }
 
-  // Page buttons of /hadith: "hadith:<collection>:<number>:<langs>:<page>".
+  // Page and language buttons of /hadith:
+  // "hadith:<collection>:<number>:<langs>:<shown lang>:<page>".
+  // Messages from before the language tabs have no <shown lang>.
   if (
     interaction.isButton() &&
     interaction.customId.startsWith(hadithButtonPrefix)
   ) {
-    const [collection, reference, langs, page] = interaction.customId
-      .slice(hadithButtonPrefix.length)
-      .split(":")
+    const parts = interaction.customId.slice(hadithButtonPrefix.length).split(":")
+    const [collection, reference, langs] = parts
+    const shown = parts.length >= 5 ? (parts[3] as HadithLanguage) : "en"
+    const page = Number(parts[parts.length - 1])
     try {
       await interaction.deferUpdate()
       await interaction.editReply(
@@ -157,7 +160,8 @@ client.on("interactionCreate", async (interaction) => {
           collection,
           reference,
           langs.split(".") as HadithLanguage[],
-          Number(page)
+          page,
+          shown
         )
       )
     } catch (e) {

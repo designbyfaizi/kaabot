@@ -27,7 +27,10 @@ import hadith, { collections, type HadithLanguage } from "../api/Hadith"
 import paginate from "../paginate"
 import version from "../version"
 
-/** Custom IDs of the page buttons: "hadith:<collection>:<number>:<langs>:<page>". */
+/**
+ * Custom IDs of the page and language buttons:
+ * "hadith:<collection>:<number>:<langs>:<shown lang>:<page>".
+ */
 export const hadithButtonPrefix = "hadith:"
 
 const languageNames: Record<HadithLanguage, string> = {
@@ -36,46 +39,60 @@ const languageNames: Record<HadithLanguage, string> = {
   ur: "Urdu",
 }
 
+/** Tab labels, each in its own language. */
+const tabLabels: Record<HadithLanguage, string> = {
+  en: "English",
+  ar: "العربية",
+  ur: "اردو",
+}
+
 /**
- * One page of a hadith, with Previous/Next buttons when it is long. The
- * buttons carry everything needed in their ID, so they keep working after
- * restarts. English comes first, then Arabic and Urdu if asked for.
+ * One page of a hadith in one language. Each language asked for is a tab
+ * with its own pages, so Urdu isn't pushed behind all the English pages.
+ * `shown` defaults to the first extra language asked for that has text
+ * (asking for "ur" means you want to read the Urdu), else English.
+ * The buttons carry everything needed in their ID, so they keep working
+ * after restarts.
  */
 export async function hadithPage(
   collectionId: string,
   reference: string,
   languages: HadithLanguage[],
-  page: number
+  page: number,
+  shown?: HadithLanguage
 ) {
   const found = await hadith(collectionId, reference, languages)
   const collection = collections[found.collectionId]
+  const tabs = (["en", "ar", "ur"] as const).filter(
+    (lang) => lang === "en" || languages.includes(lang)
+  )
+  const lang =
+    shown && tabs.includes(shown)
+      ? shown
+      : tabs.find((l) => l !== "en" && found.text[l]) ?? "en"
 
-  const parts = [] as string[]
-  if (found.book) {
-    parts.push(`**${found.book}**`)
-  }
-  parts.push(found.text.en ?? "_No English text for this hadith._")
-  for (const lang of ["ar", "ur"] as const) {
-    if (!languages.includes(lang)) {
-      continue
-    }
-    // One newline, so the heading stays on the same page as its text.
-    const text =
-      found.text[lang] ??
-      (collection.languages.includes(lang)
-        ? `_No ${languageNames[lang]} text for this hadith._`
-        : `_${found.collectionName} has no ${languageNames[lang]} translation._`)
-    parts.push(`**${languageNames[lang]}**\n${text}`)
-  }
-  const pages = paginate(parts.join("\n\n"))
+  const text =
+    found.text[lang] ??
+    (collection.languages.includes(lang)
+      ? `_No ${languageNames[lang]} text for this hadith._`
+      : `_${found.collectionName} has no ${languageNames[lang]} translation._`)
+  // The book name is in English, so it heads the English tab only.
+  const pages = paginate(
+    lang === "en" && found.book ? `**${found.book}**\n\n${text}` : text
+  )
   const index = Math.min(Math.max(page, 1), pages.length)
 
+  const footer = [
+    tabs.length > 1 ? languageNames[lang] : "",
+    pages.length > 1 ? `Page ${index} of ${pages.length}` : "",
+    `Kaab'ot ${version()}`,
+  ]
   let embed = new EmbedBuilder()
     .setColor("#000000")
     .setTitle(`${found.collectionName} ${found.reference}`)
     .setDescription(pages[index - 1])
     .setFooter({
-      text: `${pages.length > 1 ? `Page ${index} of ${pages.length} · ` : ""}Kaab'ot ${version()}`,
+      text: footer.filter(Boolean).join(" · "),
       iconURL: "https://www.alislam.org/images/AMC_logo.png",
     })
   if (found.sunnahUrl) {
@@ -88,25 +105,26 @@ export async function hadithPage(
     })
   }
 
-  const buttons = [] as ButtonBuilder[]
+  const id = (l: HadithLanguage, p: number) =>
+    `${hadithButtonPrefix}${found.collectionId}:${found.reference}:${languages.join(".")}:${l}:${p}`
+
+  const pageRow = [] as ButtonBuilder[]
   if (pages.length > 1) {
-    const id = (p: number) =>
-      `${hadithButtonPrefix}${found.collectionId}:${found.reference}:${languages.join(".")}:${p}`
-    buttons.push(
+    pageRow.push(
       new ButtonBuilder()
-        .setCustomId(id(index - 1))
+        .setCustomId(id(lang, index - 1))
         .setLabel("◀ Previous")
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(index === 1),
       new ButtonBuilder()
-        .setCustomId(id(index + 1))
+        .setCustomId(id(lang, index + 1))
         .setLabel("Next ▶")
         .setStyle(ButtonStyle.Primary)
         .setDisabled(index === pages.length)
     )
   }
   if (found.sunnahUrl) {
-    buttons.push(
+    pageRow.push(
       new ButtonBuilder()
         .setStyle(ButtonStyle.Link)
         .setLabel("💬 Open in Sunnah")
@@ -114,12 +132,23 @@ export async function hadithPage(
     )
   }
 
+  // Language tabs; the one shown is highlighted. Switching starts at page 1.
+  const tabRow =
+    tabs.length > 1
+      ? tabs.map((l) =>
+          new ButtonBuilder()
+            .setCustomId(id(l, 1))
+            .setLabel(tabLabels[l])
+            .setStyle(l === lang ? ButtonStyle.Success : ButtonStyle.Secondary)
+            .setDisabled(l === lang)
+        )
+      : []
+
   return {
     embeds: [embed],
-    components:
-      buttons.length > 0
-        ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)]
-        : [],
+    components: [pageRow, tabRow]
+      .filter((row) => row.length > 0)
+      .map((row) => new ActionRowBuilder<ButtonBuilder>().addComponents(row)),
   }
 }
 
