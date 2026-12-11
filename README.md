@@ -74,7 +74,7 @@ This needs the **Message Content Intent** (see [Create the Discord bot](#1-creat
 
 | Command | Options | What it does |
 |---|---|---|
-| `/verse` | `query` (required): `1:1` or `1:1-3`<br>`translations`: `ur` adds Urdu<br>`analysis`: word-by-word breakdown of the Arabic<br>`disregard-bismillah`: override the [numbering](#verse-numbering) for this lookup | A verse or range in Arabic and English, from [OpenQuran](https://www.openquran.com/). `translations` and `analysis` work in single-verse mode only. |
+| `/verse` | `query` (required): `1:1` or `1:1-3`<br>`translations`: `ur` adds Urdu<br>`analysis`: word-by-word breakdown of the Arabic<br>`disregard-bismillah`: override the [numbering](#verse-numbering) for this lookup | A verse or range in Arabic and English, from [OpenQuran](https://www.openquran.com/). `translations` and `analysis` work in single-verse mode only. A **📺 Tafsir class (Urdu)** button opens Hazrat Mirza Tahir Ahmad's (rh) Tarjamatul Quran class at that verse; links to the written tafsirs can be turned on with [`KAABOT_TAFSIR_BOOKS`](#3-configure). |
 | `/5v` | `query` (required): `2:255` | Commentary on one verse from the [Five Volume Commentary](https://www.booksonislam.org/products/five-volume-commentary): its own translation, cross-references and notes. Long commentary is split into pages with **◀ Previous** / **Next ▶** buttons; anyone can turn the pages, and the buttons keep working after the bot restarts. |
 | `/hadith` | `query` (required): `book:number`, e.g. `bukhari:6594`<br>`translations`: `en`, `ar`, `ur` | A hadith from [sunnah.com](https://sunnah.com). The book is the sunnah.com collection name (`bukhari`, `muslim`, `abudawud`, `tirmidhi`, …). |
 | `/baiat` | `condition`: 1–10 | One of the Ten Conditions of Bai'at, or (without a number) an explanation of Bai'at with a link to the form. |
@@ -141,6 +141,10 @@ KAABOT_COUNT_BISMILLAH=false
 # Default: indopak.
 KAABOT_ARABIC_SCRIPT=uthmani
 
+# Optional: list the written tafsirs (Tafseer-e-Kabeer, etc.) under each verse.
+# Default: false.
+# KAABOT_TAFSIR_BOOKS=true
+
 # Optional, experimental: enables /dictionary.
 # UNSAFE=true
 
@@ -157,6 +161,7 @@ KAABOT_ARABIC_SCRIPT=uthmani
 | `DISCORD_BOT_SECRET` | (required) | The bot token. |
 | `KAABOT_COUNT_BISMILLAH` | `true` | `false`, `0`, `no` or `off` switch to common numbering. Same as `countBismillah` below. |
 | `KAABOT_ARABIC_SCRIPT` | `indopak` | `uthmani` or `indopak`. Same as `arabicScript` below. |
+| `KAABOT_TAFSIR_BOOKS` | `false` | `true` lists the written tafsirs under single-verse replies. Same as `tafsirBooks` below. |
 | `UNSAFE` | unset | `true` enables the experimental `/dictionary` command. |
 | `MODE` | unset | `nightly` prefixes every command with `nightly-`. |
 
@@ -168,6 +173,7 @@ Put it in the folder you start the bot in. Every field is optional; missing fiel
 {
   "countBismillah": false,
   "arabicScript": "uthmani",
+  "tafsirBooks": false,
   "cache": true,
   "geolocalizationUrl": "https://nominatim.example.org",
   "logging": {
@@ -184,6 +190,7 @@ Put it in the folder you start the bot in. Every field is optional; missing fiel
 |---|---|---|
 | `countBismillah` | `true` | Count the Bismillah as verse 1 (alislam.org numbering). See [Verse numbering](#verse-numbering). |
 | `arabicScript` | `"indopak"` | `"uthmani"` or `"indopak"`. |
+| `tafsirBooks` | `false` | Add a **Tafsir** field to single-verse replies, linking each written tafsir on the alislam.org library that covers the verse. The tafsir class button is shown either way. |
 | `cache` | `true` | Keep verses and commentary on disk in `./.cache`, so each is downloaded only once. |
 | `geolocalizationUrl` | unset | URL of a Nominatim server. Enables `/salat`. |
 | `logging.logCommandInvocations` | `true` | Log each command and `Quran …` message (user and server). |
@@ -283,6 +290,7 @@ Anything that keeps `bun start` running and restarts it on failure works. Notes:
 | Discord limits | Long ranges are cut to what fits in an embed. Several references are spread over several replies when needed. |
 | Disk cache | Verses and commentary are saved in `./.cache` and survive restarts. |
 | `/5v` | Works again. The old alislam.org page viewer is gone, so commentary now comes from the API behind the alislam.org Quran app, as text with page buttons. Page-number lookups were removed. |
+| Tafsir links | Verse replies get a **📺 Tafsir class (Urdu)** button (Tarjamatul Quran class, at the verse), from the same API. Links to the written tafsirs are optional (`KAABOT_TAFSIR_BOOKS`). |
 
 The Quran text, translations and commentary belong to their publishers (alislam.org / the Ahmadiyya Muslim Community). The bot fetches them on demand and caches them on the server; they are not part of this repository.
 

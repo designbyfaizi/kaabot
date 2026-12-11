@@ -46,6 +46,14 @@ export interface KaabotSettings {
   readonly arabicScript: "indopak" | "uthmani"
 
   /**
+   * Whether verse replies list the written tafsirs (Tafseer-e-Kabeer, etc.)
+   * that cover the verse. The Urdu tafsir class button is always shown.
+   * Defaults to `false`. The environment variable `KAABOT_TAFSIR_BOOKS=true`
+   * overrides it.
+   */
+  readonly tafsirBooks: boolean
+
+  /**
    * Logging options, for usage analysis & development.
    * Defaults with everything enabled.
    */
@@ -78,6 +86,7 @@ const defaultSettings = {
   cache: true,
   countBismillah: true,
   arabicScript: "indopak",
+  tafsirBooks: false,
   logging: {
     logErrors: {
       commandRuntime: true,
@@ -117,8 +126,12 @@ export default async function settings() {
   if (countBismillahEnv !== undefined) {
     _settingsCache = {
       ..._settingsCache,
-      countBismillah: !/^(0|false|no|off)$/i.test(countBismillahEnv.trim()),
+      countBismillah: !isOff(countBismillahEnv),
     }
+  }
+  const tafsirBooksEnv = process.env.KAABOT_TAFSIR_BOOKS
+  if (tafsirBooksEnv !== undefined) {
+    _settingsCache = { ..._settingsCache, tafsirBooks: !isOff(tafsirBooksEnv) }
   }
   const arabicScriptEnv = process.env.KAABOT_ARABIC_SCRIPT?.trim().toLowerCase()
   if (arabicScriptEnv === "indopak" || arabicScriptEnv === "uthmani") {
@@ -134,6 +147,9 @@ export default async function settings() {
       _settingsCache.countBismillah ? "" : "not "
     }counted as verse 1.`
   )
+  console.log(
+    `Written tafsir links: ${_settingsCache.tafsirBooks ? "on" : "off"}.`
+  )
 
   if (!_settingsCache.geolocalizationUrl) {
     console.warn(
@@ -146,4 +162,9 @@ export default async function settings() {
   }
 
   return _settingsCache
+}
+
+/** Whether an environment value means "off" ("false", "0", "no" or "off"). */
+function isOff(value: string) {
+  return /^(0|false|no|off)$/i.test(value.trim())
 }

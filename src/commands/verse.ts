@@ -19,6 +19,7 @@ import { BotCommand } from "."
 import { idiomaticSearch } from "../api/OpenQuran"
 import { tafsirLinks, type TafsirLinks } from "../api/ReadQuran"
 import { bismillahOffset } from "../numbering"
+import settings from "../settings"
 import embed from "../embed"
 
 export interface VerseOptions {
@@ -115,7 +116,7 @@ export async function verseReply({
           : translations.includes("ur")
             ? [{ name: "Urdu", value: clip(singleVerse.translations.urdu, 1024) }]
             : []),
-        ...tafsirField(tafsir),
+        ...((await settings()).tafsirBooks ? tafsirField(tafsir) : []),
       ],
     })
   } else {
@@ -161,7 +162,10 @@ function tafsirButtons(tafsir: TafsirLinks | undefined) {
     : []
 }
 
-/** Field linking the written tafsirs that cover the verse, if any. */
+/**
+ * Field linking the written tafsirs that cover the verse, if any.
+ * Only shown when the `tafsirBooks` setting is on.
+ */
 function tafsirField(tafsir: TafsirLinks | undefined) {
   if (!tafsir || tafsir.books.length === 0) {
     return []
