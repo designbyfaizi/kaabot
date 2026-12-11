@@ -17,6 +17,7 @@
 
 import { BotCommand } from "."
 import { idiomaticSearch } from "../api/OpenQuran"
+import { tafsirLinks, type TafsirLinks } from "../api/ReadQuran"
 import { bismillahOffset } from "../numbering"
 import embed from "../embed"
 
@@ -66,8 +67,11 @@ export async function verseReply({
     range !== undefined ? `-${range + offset}` : ""
   }`
 
-  // Do da search.
-  const verses = await idiomaticSearch(lookup)
+  // Do da search. Tafsir links (for the first verse) are fetched alongside.
+  const [verses, tafsir] = await Promise.all([
+    idiomaticSearch(lookup),
+    tafsirLinks(chapter, verse + offset),
+  ])
 
   if (verses[0] === undefined) {
     throw new Error(`Verse(s) ${display} not found.`)
@@ -83,6 +87,7 @@ export async function verseReply({
           text: "📖 Open in Quran",
           url,
         },
+        ...tafsirButtons(tafsir),
       ],
       href: url,
       // Arabic first, then the English translation.
@@ -90,25 +95,28 @@ export async function verseReply({
         `${singleVerse.translations.arabic}\n\n${singleVerse.translations.english}`,
         4096
       ),
-      fields: analysis
-        ? [
-            {
-              name: "Analysis",
-              value: clip(
-                Object.entries(singleVerse.analysis)
-                  .map(([arabicWord, info]) =>
-                    typeof info !== "string"
-                      ? `- ‎( **${arabicWord}** ): ${info.transliterations.english} (${info.translations.english})`
-                      : "- " + arabicWord
-                  )
-                  .join("\n"),
-                1024
-              ),
-            },
-          ]
-        : translations.includes("ur")
-          ? [{ name: "Urdu", value: clip(singleVerse.translations.urdu, 1024) }]
-          : [],
+      fields: [
+        ...(analysis
+          ? [
+              {
+                name: "Analysis",
+                value: clip(
+                  Object.entries(singleVerse.analysis)
+                    .map(([arabicWord, info]) =>
+                      typeof info !== "string"
+                        ? `- ‎( **${arabicWord}** ): ${info.transliterations.english} (${info.translations.english})`
+                        : "- " + arabicWord
+                    )
+                    .join("\n"),
+                  1024
+                ),
+              },
+            ]
+          : translations.includes("ur")
+            ? [{ name: "Urdu", value: clip(singleVerse.translations.urdu, 1024) }]
+            : []),
+        ...tafsirField(tafsir),
+      ],
     })
   } else {
     // One field per verse (Arabic, then English). Discord allows 25 fields
@@ -134,6 +142,8 @@ export async function verseReply({
           text: "📖 Open in Quran",
           url: `https://www.alislam.org/quran/app/${chapter}:${verse + offset}`,
         },
+        // The class video plays on from the first verse of the range.
+        ...tafsirButtons(tafsir),
       ],
       contents:
         fields.length < verses.length
@@ -142,6 +152,29 @@ export async function verseReply({
       fields,
     })
   }
+}
+
+/** Button to the Tarjamatul Quran class video, if the verse has one. */
+function tafsirButtons(tafsir: TafsirLinks | undefined) {
+  return tafsir?.video
+    ? [{ text: "📺 Tafsir class (Urdu)", url: tafsir.video }]
+    : []
+}
+
+/** Field linking the written tafsirs that cover the verse, if any. */
+function tafsirField(tafsir: TafsirLinks | undefined) {
+  if (!tafsir || tafsir.books.length === 0) {
+    return []
+  }
+  return [
+    {
+      name: "Tafsir",
+      value: clip(
+        tafsir.books.map((b) => `[${b.name}](${b.url})`).join(" · "),
+        1024
+      ),
+    },
+  ]
 }
 
 /** Shortens text to Discord's length limits. */
