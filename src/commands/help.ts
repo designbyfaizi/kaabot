@@ -17,17 +17,59 @@
 
 import { BotCommand } from "."
 import embed from "../embed"
+import settings from "../settings"
+import { collections } from "../api/Hadith"
+
+/** Everything the bot can do, in one reply (built from the command list). */
+export async function helpReply() {
+  // Loaded here, not at the top: the command list itself imports this file.
+  const { default: commands } = await import(".")
+  const { geolocalizationUrl } = await settings()
+  const prefix = process.env.MODE === "nightly" ? "nightly-" : ""
+
+  // Leave out commands that aren't set up on this instance.
+  const available = commands.filter(
+    (cmd) =>
+      !(cmd.name === "salat" && !geolocalizationUrl) &&
+      !(cmd.name === "dictionary" && process.env.UNSAFE !== "true")
+  )
+  const commandList = available
+    .map((cmd) => `\`/${prefix}${cmd.name}\` ${cmd.description}`)
+    .join("\n")
+
+  const chat = [
+    "`Quran 2:255` a verse, anywhere in a message",
+    "`Quran 2:255-257` a range · `Quran 1:1 ur` adds Urdu",
+    "`Quran 2:255 5v` Five Volume Commentary",
+    "`Bukhari 7` a hadith · `Bukhari 7 ur` adds Urdu (`ar` Arabic)",
+    "`Sahih Muslim 8`, `Muslim 2937a`, or just `Muslim 8` as the whole message",
+    "Up to 5 references per message, Quran and hadith mixed.",
+  ].join("\n")
+
+  const hadithList = Object.entries(collections)
+    .map(([id, c]) => `\`${id}\` ${c.name} (${c.languages.join(", ")})`)
+    .join("\n")
+
+  return embed({
+    title: "Kaab'ot help",
+    contents:
+      "Look up the Holy Quran, its commentary and the ahadith. Full guide in the [README](https://github.com/designbyfaizi/kaabot#readme).",
+    fields: [
+      { name: "Type in chat", value: chat.slice(0, 1024) },
+      { name: "Commands", value: commandList.slice(0, 1024) },
+      {
+        name: "Hadith collections",
+        value: `${hadithList}\nNumbers are sunnah.com's.`.slice(0, 1024),
+      },
+    ],
+    logo: true,
+  })
+}
 
 export default {
   name: "help",
-  description: "Retrieves information about Kaab'ot's commands.",
+  description: "Lists everything Kaab'ot can do.",
   async command(interaction) {
-    await interaction.editReply(
-      embed({
-        title: "Commands",
-        contents:
-          "A list of core commands can be accessed [here](https://kaabot.org). For a full list, either type in `/` or consult the [repository](https://github.com/designbyfaizi/kaabot#commands).",
-      })
-    )
+    await interaction.editReply(await helpReply())
   },
 } as BotCommand

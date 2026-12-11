@@ -45,7 +45,7 @@ export const collections: Record<string, Collection> = {
   bukhari: { name: "Sahih al-Bukhari", languages: ["en", "ar", "ur"], sunnah: "bukhari" },
   muslim: { name: "Sahih Muslim", languages: ["en", "ar", "ur"], sunnah: "muslim" },
   abudawud: { name: "Sunan Abi Dawud", languages: ["en", "ar", "ur"], sunnah: "abudawud" },
-  tirmidhi: { name: "Jami` at-Tirmidhi", languages: ["en", "ar", "ur"], sunnah: "tirmidhi" },
+  tirmidhi: { name: "Jami at-Tirmidhi", languages: ["en", "ar", "ur"], sunnah: "tirmidhi" },
   nasai: { name: "Sunan an-Nasa'i", languages: ["en", "ar", "ur"], sunnah: "nasai" },
   ibnmajah: { name: "Sunan Ibn Majah", languages: ["en", "ar", "ur"], sunnah: "ibnmajah" },
   malik: { name: "Muwatta Malik", languages: ["en", "ar", "ur"] },
@@ -246,6 +246,11 @@ async function muslimNumber(numberStr: string, letter?: string) {
     if (muslimIndex[c] !== undefined) {
       return muslimIndex[c]
     }
+  }
+  if (parseInt(numberStr) < 8) {
+    throw new Error(
+      "Sahih Muslim's numbering starts at 8 (the first hadith of the Book of Faith). The hadith of its Introduction have no numbers."
+    )
   }
   throw new Error(`There is no hadith ${numberStr}${letter ?? ""} in Sahih Muslim.`)
 }

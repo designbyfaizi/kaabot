@@ -90,8 +90,9 @@ export function findQuranRefs(content: string) {
 //   "Bukhari 7", "sahih bukhari 6594 ur", "abu dawud:1", "Bukhari hadith 7",
 //   "Muslim 2937a" (sunnah.com numbering, letters included).
 // "Muslim" and "Malik" are also ordinary words and names ("Muslim 5 years"),
-// so on their own they need a colon, a letter, or a word like "hadith":
+// so inside a sentence they need a colon, a letter, or a word like "hadith":
 // "Muslim:8", "Muslim 2937a", "Muslim hadith 8", "Sahih Muslim 8".
+// A message that is nothing but the reference ("Muslim 8 ur") always counts.
 const hadithBooks = [
   "(?:sahih\\s+)?(?:al[-\\s]?)?bukh[aā]ri",
   "sahih\\s+muslim",
@@ -140,9 +141,11 @@ export function findHadithRefs(content: string, limit = maxRefsPerMessage) {
   }
   for (const match of content.matchAll(hadithRef)) {
     const [, name, separator, number, letter, langs] = match
-    // A bare "Muslim 5" / "Malik 5" is more likely ordinary chat.
+    // A bare "Muslim 5" / "Malik 5" inside a sentence is more likely
+    // ordinary chat; on its own as the whole message it's a reference.
     const bare = /^(muslim|malik)$/i.test(name) && /^\s+$/.test(separator)
-    if (bare && !letter) {
+    const wholeMessage = content.trim() === match[0].trim()
+    if (bare && !letter && !wholeMessage) {
       continue
     }
     const query = `${hadithCollectionId(name)}:${number}${letter?.toLowerCase() ?? ""}`

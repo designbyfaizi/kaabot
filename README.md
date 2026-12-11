@@ -80,9 +80,10 @@ A hadith collection's name followed by a number works the same way, no keyword n
 | `Abu Dawud 1`, `Tirmidhi 1`, `Nasai 5`, `Ibn Majah 4` | Spelling variants work: `Abu Daud`, `Jami at-Tirmidhi`, `Ibn-e-Maja`, … |
 | `Bukhari hadith 7`, `Bukhari #7`, `bukhari:7` | Same as `Bukhari 7` |
 | `Muslim 2937a`, `Muslim:8`, `Sahih Muslim 8`, `Muslim hadith 8` | Sahih Muslim |
+| `Muslim 8` (the whole message) | Sahih Muslim 8 |
 | `I've been Muslim 5 years` | Nothing |
 
-"Muslim" and "Malik" are also ordinary words and names, so `Muslim 8` or `Malik 3` alone don't trigger it. Use `Sahih Muslim 8`, `Muslim:8`, `Muslim hadith 8`, or a letter (`Muslim 2937a`); for Malik, `Muwatta Malik 3` or `Malik:3`. Quran and hadith references can be mixed in one message, 5 in total.
+"Muslim" and "Malik" are also ordinary words and names, so inside a sentence `Muslim 8` or `Malik 3` don't trigger it. A message that is only the reference (`Muslim 8`, `Muslim 8 ur`) always works; mid-sentence, use `Sahih Muslim 8`, `Muslim:8`, `Muslim hadith 8`, or a letter (`Muslim 2937a`), and for Malik `Muwatta Malik 3` or `Malik:3`. Sahih Muslim's numbers start at 8: the hadith of its Introduction have no numbers. Quran and hadith references can be mixed in one message, 5 in total.
 
 This needs the **Message Content Intent** (see [Create the Discord bot](#1-create-the-discord-bot)).
 
@@ -100,7 +101,7 @@ This needs the **Message Content Intent** (see [Create the Discord bot](#1-creat
 | `/library` | `mode` (required): `search`, `get`, `author`, `list-authors`, `list-books`<br>`query`: keyword, book id or author<br>`limit` (max 10), `skip`: paging | Search and download writings of the Ahmadiyya Muslim Community. **Off by default**: needs the [library](#library-setup). |
 | `/dictionary` | `query` (required): an Arabic word | Arabic definitions. **Experimental, off by default**: needs `UNSAFE=true` (see [Configure](#3-configure)). |
 | `/source` | | Link to this source code and the license. |
-| `/help` | | Where to find the list of commands. |
+| `/help` | | Everything in one reply: the chat shortcuts (`Quran 2:255`, `Bukhari 7`), every command, and the hadith collections with their languages. Commands not set up on the server are left out. |
 
 ## Self-hosting
 
