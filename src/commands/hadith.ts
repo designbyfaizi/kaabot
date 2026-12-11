@@ -69,7 +69,9 @@ export async function hadithPage(
   const lang =
     shown && tabs.includes(shown)
       ? shown
-      : tabs.find((l) => l !== "en" && found.text[l]) ?? "en"
+      : // In the order typed: "ur ar" opens on Urdu.
+        languages.find((l) => l !== "en" && tabs.includes(l) && found.text[l]) ??
+        "en"
 
   const text =
     found.text[lang] ??
@@ -132,15 +134,16 @@ export async function hadithPage(
     )
   }
 
-  // Language tabs; the one shown is highlighted. Switching starts at page 1.
+  // Language tabs; the one shown is highlighted. Not disabled: Discord fades
+  // disabled buttons until the label is hard to read. Switching (or clicking
+  // the current tab) starts at page 1.
   const tabRow =
     tabs.length > 1
       ? tabs.map((l) =>
           new ButtonBuilder()
             .setCustomId(id(l, 1))
             .setLabel(tabLabels[l])
-            .setStyle(l === lang ? ButtonStyle.Success : ButtonStyle.Secondary)
-            .setDisabled(l === lang)
+            .setStyle(l === lang ? ButtonStyle.Primary : ButtonStyle.Secondary)
         )
       : []
 
