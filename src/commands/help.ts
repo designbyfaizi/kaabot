@@ -34,20 +34,25 @@ export async function helpReply() {
       !(cmd.name === "dictionary" && process.env.UNSAFE !== "true")
   )
   const commandList = available
-    .map((cmd) => `\`/${prefix}${cmd.name}\` ${cmd.description}`)
+    .map((cmd) => `- \`/${prefix}${cmd.name}\` ${cmd.description}`)
     .join("\n")
 
+  // One example per line, as a list: on phones a wrapped list item stays
+  // indented, where several examples on one line break up badly.
   const chat = [
-    "`Quran 2:255` a verse, anywhere in a message",
-    "`Quran 2:255-257` a range · `Quran 1:1 ur` adds Urdu",
-    "`Quran 2:255 5v` Five Volume Commentary",
-    "`Bukhari 7` a hadith · `Bukhari 7 ur` adds Urdu (`ar` Arabic)",
-    "`Sahih Muslim 8`, `Muslim 2937a`, or just `Muslim 8` as the whole message",
-    "Up to 5 references per message, Quran and hadith mixed.",
+    "- `Quran 2:255` a verse",
+    "- `Quran 2:255-257` a range",
+    "- `Quran 1:1 ur` adds Urdu",
+    "- `Quran 2:255 5v` Five Volume Commentary",
+    "- `Bukhari 7` a hadith",
+    "- `Bukhari 7 ur` adds Urdu (`ar` Arabic)",
+    "- `Sahih Muslim 8` or `Muslim 2937a`",
+    "- `Muslim 8` works only as the whole message",
+    "Works anywhere in a message, up to 5 references.",
   ].join("\n")
 
   const hadithList = Object.entries(collections)
-    .map(([id, c]) => `\`${id}\` ${c.name} (${c.languages.join(", ")})`)
+    .map(([id, c]) => `- \`${id}\` ${c.name} (${c.languages.join(", ")})`)
     .join("\n")
 
   return embed({
@@ -62,7 +67,6 @@ export async function helpReply() {
         value: `${hadithList}\nNumbers are sunnah.com's.`.slice(0, 1024),
       },
     ],
-    logo: true,
   })
 }
 
