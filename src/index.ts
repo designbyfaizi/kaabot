@@ -39,6 +39,8 @@ import {
   fiveVolumePage,
   fiveVolumeReply,
 } from "./commands/5v"
+import { hadithButtonPrefix, hadithPage } from "./commands/hadith"
+import { type HadithLanguage } from "./api/Hadith"
 import settings from "./settings"
 import { findQuranRefs } from "./refs"
 
@@ -132,6 +134,31 @@ client.on("interactionCreate", async (interaction) => {
       await interaction.editReply(await fiveVolumePage(chapter, verse, page))
     } catch (e) {
       console.error("Error while turning a commentary page:")
+      console.error(e)
+    }
+    return
+  }
+
+  // Page buttons of /hadith: "hadith:<collection>:<number>:<langs>:<page>".
+  if (
+    interaction.isButton() &&
+    interaction.customId.startsWith(hadithButtonPrefix)
+  ) {
+    const [collection, reference, langs, page] = interaction.customId
+      .slice(hadithButtonPrefix.length)
+      .split(":")
+    try {
+      await interaction.deferUpdate()
+      await interaction.editReply(
+        await hadithPage(
+          collection,
+          reference,
+          langs.split(".") as HadithLanguage[],
+          Number(page)
+        )
+      )
+    } catch (e) {
+      console.error("Error while turning a hadith page:")
       console.error(e)
     }
     return

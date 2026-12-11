@@ -15,10 +15,20 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { BotCommand } from "."
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+} from "discord.js"
 
-import embed from "../embed"
+import { BotCommand } from "."
 import hadith, { collections, type HadithLanguage } from "../api/Hadith"
+import paginate from "../paginate"
+import version from "../version"
+
+/** Custom IDs of the page buttons: "hadith:<collection>:<number>:<langs>:<page>". */
+export const hadithButtonPrefix = "hadith:"
 
 const languageNames: Record<HadithLanguage, string> = {
   en: "English",
@@ -27,9 +37,95 @@ const languageNames: Record<HadithLanguage, string> = {
 }
 
 /**
- * Looks up a hadith and returns the reply message.
- * `query` is "book:number" ("bukhari:6594", "muslim 2937a") or a sunnah.com
- * or hadithweb.com link.
+ * One page of a hadith, with Previous/Next buttons when it is long. The
+ * buttons carry everything needed in their ID, so they keep working after
+ * restarts. English comes first, then Arabic and Urdu if asked for.
+ */
+export async function hadithPage(
+  collectionId: string,
+  reference: string,
+  languages: HadithLanguage[],
+  page: number
+) {
+  const found = await hadith(collectionId, reference, languages)
+  const collection = collections[found.collectionId]
+
+  const parts = [] as string[]
+  if (found.book) {
+    parts.push(`**${found.book}**`)
+  }
+  parts.push(found.text.en ?? "_No English text for this hadith._")
+  for (const lang of ["ar", "ur"] as const) {
+    if (!languages.includes(lang)) {
+      continue
+    }
+    // One newline, so the heading stays on the same page as its text.
+    const text =
+      found.text[lang] ??
+      (collection.languages.includes(lang)
+        ? `_No ${languageNames[lang]} text for this hadith._`
+        : `_${found.collectionName} has no ${languageNames[lang]} translation._`)
+    parts.push(`**${languageNames[lang]}**\n${text}`)
+  }
+  const pages = paginate(parts.join("\n\n"))
+  const index = Math.min(Math.max(page, 1), pages.length)
+
+  let embed = new EmbedBuilder()
+    .setColor("#000000")
+    .setTitle(`${found.collectionName} ${found.reference}`)
+    .setDescription(pages[index - 1])
+    .setFooter({
+      text: `${pages.length > 1 ? `Page ${index} of ${pages.length} · ` : ""}Kaab'ot ${version()}`,
+      iconURL: "https://www.alislam.org/images/AMC_logo.png",
+    })
+  if (found.sunnahUrl) {
+    embed = embed.setURL(found.sunnahUrl)
+  }
+  if (found.grades.length > 0) {
+    embed = embed.addFields({
+      name: "Grade",
+      value: found.grades.join("\n").slice(0, 1024),
+    })
+  }
+
+  const buttons = [] as ButtonBuilder[]
+  if (pages.length > 1) {
+    const id = (p: number) =>
+      `${hadithButtonPrefix}${found.collectionId}:${found.reference}:${languages.join(".")}:${p}`
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(id(index - 1))
+        .setLabel("◀ Previous")
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(index === 1),
+      new ButtonBuilder()
+        .setCustomId(id(index + 1))
+        .setLabel("Next ▶")
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(index === pages.length)
+    )
+  }
+  if (found.sunnahUrl) {
+    buttons.push(
+      new ButtonBuilder()
+        .setStyle(ButtonStyle.Link)
+        .setLabel("💬 Open in Sunnah")
+        .setURL(found.sunnahUrl)
+    )
+  }
+
+  return {
+    embeds: [embed],
+    components:
+      buttons.length > 0
+        ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)]
+        : [],
+  }
+}
+
+/**
+ * First page of a hadith. `query` is "book:number" ("bukhari:6594",
+ * "muslim 2937a") or a sunnah.com or hadithweb.com link.
  */
 export async function hadithReply(query: string, languages: HadithLanguage[]) {
   // A pasted link: keep only the "muslim:2937a" part.
@@ -40,50 +136,7 @@ export async function hadithReply(query: string, languages: HadithLanguage[]) {
       "Invalid query format. Use `book:number`, e.g. `bukhari:6594` or `muslim:2937a`."
     )
   }
-
-  const found = await hadith(book, number, languages)
-
-  // Main text: English if there is one, else the first language we have.
-  const main = found.text.en ?? found.text.ar ?? found.text.ur
-  const fields = [] as { name: string; value: string }[]
-  for (const lang of ["ar", "ur"] as const) {
-    if (!languages.includes(lang)) {
-      continue
-    }
-    fields.push({
-      name: languageNames[lang],
-      value: clip(
-        found.text[lang] ??
-          (collections[found.collectionId].languages.includes(lang)
-            ? `No ${languageNames[lang]} text for this hadith.`
-            : `${found.collectionName} has no ${languageNames[lang]} translation.`),
-        1024
-      ),
-    })
-  }
-  if (found.grades.length > 0) {
-    fields.push({ name: "Grade", value: clip(found.grades.join("\n"), 1024) })
-  }
-
-  return embed({
-    title: `${found.collectionName} ${found.reference}`,
-    contents: clip(
-      `${found.book ? `**${found.book}**\n\n` : ""}${
-        main ?? "No text available for this hadith."
-      }`,
-      4096
-    ),
-    href: found.sunnahUrl,
-    fields,
-    buttons: found.sunnahUrl
-      ? [{ text: "💬 Open in Sunnah", url: found.sunnahUrl }]
-      : undefined,
-  })
-}
-
-/** Shortens text to Discord's length limits. */
-function clip(text: string, max: number) {
-  return text.length <= max ? text : text.slice(0, max - 1) + "…"
+  return hadithPage(book, number, languages, 1)
 }
 
 export default {

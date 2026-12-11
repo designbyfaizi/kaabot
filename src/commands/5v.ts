@@ -28,12 +28,10 @@ import { fiveVolumeEntry, type FiveVolumeEntry } from "../api/ReadQuran"
 import QuranChapters from "../api/OpenQuranChapters"
 import { bismillahOffset } from "../numbering"
 import version from "../version"
+import paginate from "../paginate"
 
 /** Custom IDs of the page buttons: "5v:<chapter>:<alislam verse>:<page>". */
 export const fiveVolumeButtonPrefix = "5v:"
-
-// Characters per page: about one screen. (Discord allows up to 4096.)
-const pageSize = 1500
 
 // Discord picks each line's direction from its first letter, so a commentary
 // line that starts with an Arabic word would be laid out right to left.
@@ -72,41 +70,6 @@ function fullText(entry: FiveVolumeEntry) {
     parts.push(`**Note ${note.ref}**`, toMarkdown(note.note))
   }
   return leftToRight(parts.join("\n\n"))
-}
-
-/**
- * Splits text into pages of at most pageSize characters, at paragraph
- * boundaries where possible, then at sentence boundaries.
- */
-function paginate(text: string) {
-  const pages = [] as string[]
-  let current = ""
-  const add = (piece: string, separator: string) => {
-    if (current && current.length + separator.length + piece.length > pageSize) {
-      pages.push(current)
-      current = piece
-    } else {
-      current = current ? current + separator + piece : piece
-    }
-  }
-
-  for (const paragraph of text.split(/\n{2,}/)) {
-    if (paragraph.length <= pageSize) {
-      add(paragraph, "\n\n")
-      continue
-    }
-    let separator = "\n\n"
-    for (const sentence of paragraph.split(/(?<=[.!?؟])\s+/)) {
-      for (let i = 0; i < sentence.length; i += pageSize) {
-        add(sentence.slice(i, i + pageSize), separator)
-        separator = " "
-      }
-    }
-  }
-  if (current) {
-    pages.push(current)
-  }
-  return pages
 }
 
 /**
